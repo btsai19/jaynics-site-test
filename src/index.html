@@ -18,7 +18,7 @@
 <header class="top" id="top">
   <a class="logo" href="#hero" aria-label="Jaynics">{{LOGO}}</a>
   <nav id="nav" aria-label="Main">
-    <a href="#parts" data-t="nav.parts">TVs</a><a href="#range" data-t="nav.range">Range</a><a href="#process" data-t="nav.process">How it works</a><a href="#company" data-t="nav.company">Company</a><a href="#catalogue" data-t="nav.catalogue">Catalogue</a>
+    <a href="#parts" data-t="nav.parts">TVs</a><a href="#range" data-t="nav.range">Range</a><a href="#process" data-t="nav.process">How it works</a><a href="#places" data-t="nav.places">Scenes</a><a href="#company" data-t="nav.company">Company</a><a href="#catalogue" data-t="nav.catalogue">Catalogue</a>
   </nav>
   <div class="langs" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="zh" lang="zh-Hant">中文</button><button type="button" data-lang="de" lang="de">DE</button></div>
   <a class="btn small" href="#quote"><span data-t="nav.quote">Request a quote</span><b id="qcount" hidden></b></a>
@@ -52,6 +52,10 @@
   <ol class="steps" data-steps="proc" data-n="6"></ol>
 </div></div></section>
 
+<section class="places" id="places" data-al="place.label"><div class="plpin"><div class="scenic" id="plBox"><img alt="" id="plImg"><canvas id="plView" aria-hidden="true"></canvas>
+  <div class="plcopy" id="plCopy"><h2 id="plH"></h2><p id="plP"></p><button type="button" class="btn" id="plGo" data-t="place.see">See it in 3D</button></div>
+  <div class="rail" id="rail" role="group"></div></div></div></section>
+
 <section class="solid show" id="show" aria-roledescription="carousel">
   <ul class="slides" id="slides"></ul>
   <div class="bar"><div class="tabs" id="tabs"></div><button type="button" class="hold" id="hold"><i></i></button></div>
@@ -67,11 +71,14 @@
 <section class="solid" id="catalogue"><div class="wrap">
   <div class="cathead"><h2 data-t="cat.h">The catalogue</h2><label class="search"><span class="vh" data-t="cat.search">Search</span><input id="q" type="search" data-ph="cat.search" placeholder="Search by size, name or model"></label></div>
   <div class="chips" id="chips" role="group"></div>
-  <p class="count" id="count" aria-live="polite"></p>
+  <div class="catbar"><p class="count" id="count" aria-live="polite"></p><div class="chips sub" id="res" role="group" hidden></div><label class="sort"><span data-t="sort.label">Sort</span><select id="sort"></select></label></div>
   <ul class="grid" id="grid"></ul>
   <p class="none" id="none" hidden><span></span> <a class="link" href="#quote" data-t="cat.ask">Ask us to source it</a></p>
   <button type="button" class="btn ghost" id="more" hidden></button>
+  <div class="seen" id="seen" hidden></div>
 </div></section>
+
+<section class="solid faq" id="faq"><div class="wrap two"><h2 data-t="faq.h">Common questions</h2><div id="faqs"></div></div></section>
 
 <section class="solid" id="quote"><div class="wrap two">
   <div><h2 data-t="q.h">Tell us what you need.</h2><p data-t="q.p">This writes an email to our sales team. You can check it before you send it.</p>
@@ -91,11 +98,31 @@
 
 <footer class="solid"><div class="wordmark" aria-hidden="true">{{LOGO}}</div><div class="wrap foot"><span>© <span id="yr">2026</span> Jaynics Technology Ltd.</span><span><a href="https://www.jaynics.com/html/terms" data-t="ft.terms">Terms</a><a href="https://www.jaynics.com/html/disclaimer" data-t="ft.disc">Disclaimer</a></span></div></footer>
 
-<dialog id="sheet" aria-labelledby="shName"><div class="sheet">
-  <button type="button" class="x" id="shX" aria-label="Close"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
-  <div class="shot"><img id="shImg" alt=""><div class="thumbs" id="shThumbs"></div></div>
-  <div class="info"><h3 id="shName" tabindex="-1"></h3><p id="shDesc"></p><button type="button" class="btn" id="shAdd"></button><p class="note" data-t="spec.note"></p><div id="shSpecs"></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-heart" viewBox="0 0 20 20"><path d="M10 16.6S3 12.6 3 7.9A3.7 3.7 0 0 1 10 6a3.7 3.7 0 0 1 7 1.9c0 4.7-7 8.7-7 8.7z"/></symbol><symbol id="i-cmp" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12M4 7l3-3 3 3M10 13l3 3 3-3"/></symbol><symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol><symbol id="i-prev" viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></symbol><symbol id="i-next" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></symbol></svg>
+
+<dialog id="sheet" aria-labelledby="shName"><div class="pp" id="pp">
+  <div class="ppbar"><button type="button" class="back" id="shX"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg><span data-t="pp.back">All products</span></button><strong id="ppName" aria-hidden="true"></strong><button type="button" class="ico" id="ppFav" data-a="pp.save"><svg class="i"><use href="#i-heart"/></svg></button><button type="button" class="ico" id="ppCmp" data-a="pp.cmp"><svg class="i"><use href="#i-cmp"/></svg></button><button type="button" class="btn small" id="shAdd"></button></div>
+  <section class="turn" id="turn"><div class="tpin">
+    <img id="flat" alt=""><canvas id="view" role="img" tabindex="0"></canvas><div id="dots"></div>
+    <div class="tcopy" id="tcopy"><div class="on"><h2 id="shName" tabindex="-1"></h2><p id="shDesc"></p>
+      <div class="swatch" id="ppCols" role="group"></div>
+      <label class="brand"><span data-t="pp.brand">Put your brand on it</span><input id="ppBrand" type="text" maxlength="18" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" data-ph="hero.ph" placeholder="Your brand"></label>
+      <button type="button" class="btn ghost" id="ppAct"></button></div></div>
+    <p class="thint" id="thint"><span data-t="pp.drag">Drag to turn it</span></p>
+    <div class="tools" role="group"><button type="button" id="zIn" data-a="pp.in"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button><button type="button" id="zOut" data-a="pp.out"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12"/></svg></button><button type="button" id="zFull" data-a="pp.full"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg></button></div>
+  </div></section>
+  <section class="scenic" id="ppScene" hidden><img alt=""><canvas aria-hidden="true"></canvas><h3></h3></section>
+  <section class="sheet"><div class="shot"><div class="zoom" id="zoom"><img id="shImg" alt=""></div><div class="thumbs" id="shThumbs"></div></div>
+    <div class="info"><h3 data-t="cat.open">Specifications</h3><p class="note" data-t="spec.note"></p><div id="shSpecs"></div><div class="row share"><button type="button" class="btn ghost" id="ppCopy" data-t="pp.copy">Copy link</button><button type="button" class="btn ghost" id="ppPrint" data-t="pp.print">Print spec sheet</button></div></div></section>
+  <section class="also" id="ppAlso"></section>
 </div></dialog>
+
+<dialog id="cmp" aria-labelledby="cmpH"><div class="cmp"><div class="cmphead"><h2 id="cmpH" data-t="cmp.h">Compare</h2><label class="ck"><input type="checkbox" id="cmpDiff"><span data-t="cmp.diff">Only what differs</span></label><button type="button" class="ico" id="cmpX" data-a="close"><svg class="i"><use href="#i-x"/></svg></button></div><div class="cmpwrap" tabindex="0" id="cmpT"></div></div></dialog>
+
+<div id="dock" hidden></div>
+<div class="help" id="help"><div class="card" id="helpCard" hidden><p data-t="help.p">Write to us or call. We are in New Taipei City, Taiwan.</p><a href="mailto:sales@jaynics.com">sales@jaynics.com</a><a href="tel:+886286982088">+886 (2) 8698 2088</a><a class="btn small" href="#quote" data-t="nav.quote">Request a quote</a></div>
+  <button type="button" class="ico" id="toTop" data-a="help.top"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button><button type="button" class="ico chat" id="helpB" data-a="help.h" aria-expanded="false" aria-controls="helpCard"><svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13v8.5h-7l-3.5 3v-3H3.5z"/></svg></button></div>
+<div id="paper"></div>
 <noscript><style>.scene{height:auto!important}</style></noscript>
 <script src="app.js" defer></script>
 </body>

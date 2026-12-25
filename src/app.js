@@ -1,6 +1,8 @@
 import { createScene, SIZES } from './scene.js';
 import { T, spec } from './i18n.js';
 import DATA from './products.json';
+import { productPage } from './product.js';
+import { places } from './places.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -16,6 +18,13 @@ const inCat = (p, c) => c === 'all' || p.cat === c || GROUP[c]?.includes(p.cat);
 const N = c => DATA.filter(p => inCat(p, c)).length;
 const COUNT = { 'hero.browse': N('all'), 'sizes.p': N('tv'), 'sizes.a': N('tv'), 'range.0.a': N('tablet'), 'range.1.a': N('wear'), 'range.2.a': N('speaker'), 'range.3.a': N('home') };
 
+/* scene pictures: where each product stands, whether the text on it is black or white, and what floats in the air */
+const SCENE = { 92: { ink: 'l', air: 'ember' }, 108: { ink: 'd' }, 94: { ink: 'l', air: 'glow' }, 132: { ink: 'l' }, 93: { ink: 'd', air: 'dust' }, 84: { ink: 'l', air: 'ember' }, 98: { ink: 'd', air: 'snow' }, 133: { ink: 'l', air: 'dust' }, 89: { ink: 'd' }, 83: { ink: 'l' }, 104: { ink: 'd' }, 85: { ink: 'l', air: 'dust' } }, ORDER = [92, 108, 94, 132, 93, 84, 98, 133, 89, 83, 104, 85];
+const sceneUrl = (id, k) => window.__IMG?.[`scene/${id}-${k}`] || `img/scene/${id}-${k}.webp`; // k: l wide, t tall, q square, lz / tz how near each point is
+const store = { get(k) { try { return JSON.parse(localStorage['jaynics.' + k] || 'null'); } catch { return null; } }, set(k, v) { try { localStorage['jaynics.' + k] = JSON.stringify(v); } catch {} },
+  list(k) { let L = (this.get(k) || []).filter(i => DATA.some(p => p.id === i)); const save = () => this.set(k, L); return { get: () => L, has: i => L.includes(i), add(i) { L = [i, ...L.filter(x => x !== i)].slice(0, 12); save(); }, flip(i) { L = L.includes(i) ? L.filter(x => x !== i) : [...L, i]; save(); return L.includes(i); }, clear() { L = []; save(); } }; } };
+const fav = store.list('fav'), cmp = store.list('cmp'), lists = { fav, cmp };
+
 /* ---------- language ---------- */
 let lang = 'en';
 const t = (k, v = {}) => { let s = T[lang][k] ?? T.en[k] ?? k; if (k in COUNT) s = s.replace('{n}', COUNT[k]); for (const [a, b] of Object.entries(v)) s = s.replace(`{${a}}`, b); return s; };
@@ -27,37 +36,74 @@ function setLang(l) {
   lang = l; document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; document.title = t('title'); $('meta[name=description]').content = t('desc');
   $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); $$('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); });
   $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l)); $('#shX').setAttribute('aria-label', t('close')); $('#status').textContent = '';
-  chips(); list(); basket(); lastSize = 0; holdLabel(); measure();
+  $$('[data-a]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.a)); e.title = t(e.dataset.a); }); $$('[data-al]').forEach(e => e.setAttribute('aria-label', t(e.dataset.al)));
+  sorts(); faqs(); chips(); list(); basket(); dock(); lastSize = 0; holdLabel(); page?.build(); world?.text(); measure();
 }
 $$('[data-lang]').forEach(b => b.onclick = () => { try { localStorage.jaynicsLang = b.dataset.lang; } catch {} setLang(b.dataset.lang); });
 
 /* ---------- catalogue ---------- */
 const CATS = ['all', 'tv', 'vidaa', 'android', 'led', 'tablet', 'watch', 'band', 'speaker', 'home'], picked = new Set();
-let cat = 'all', query = '', all = false;
+let cat = 'all', query = '', all = false, res = '', order = 0;
 const label = p => p.cat === 'led' || p.size ? p.name : `${p.desc}`, sub = p => p.size ? p.desc : p.name;
-function chips() { $('#chips').replaceChildren(...[...CATS, ...(cat === 'wear' ? ['wear'] : [])].map(c => { const b = el('button', { type: 'button', textContent: t('cat.' + c), 'aria-pressed': c === cat }); b.onclick = () => { cat = c; all = false; chips(); list(); }; return b; })); }
-function matches() { const q = query.toLowerCase().replace(/["”″]|inch|zoll|吋/g, '').trim().split(/\s+/).filter(Boolean); return DATA.filter(p => { if (!inCat(p, cat)) return false; const h = `${p.name} ${p.desc} ${t('cat.' + p.cat)} ${T.en['cat.' + p.cat]}`.toLowerCase(); return q.every(w => /^\d+([.,]\d+)?$/.test(w) && p.size ? String(p.size).startsWith(w.replace(',', '.')) || (w.length > 2 && h.includes(w)) : h.includes(w)); }); }
+function chips() { $('#chips').replaceChildren(...[...CATS, ...(cat === 'wear' ? ['wear'] : []), 'saved'].map(c => { const b = el('button', { type: 'button', textContent: t('cat.' + c), 'aria-pressed': c === cat }); if (c === 'saved') { b.classList.add('sv'); b.prepend(icon('heart')); if (fav.get().length) b.append(el('b', { textContent: fav.get().length })); } b.onclick = () => { cat = c; all = false; res = ''; chips(); list(); }; return b; }));
+  const tvs = ['tv', 'vidaa', 'android', 'led'].includes(cat); $('#res').hidden = !tvs; if (tvs) $('#res').replaceChildren(...['', 'HD', 'FHD', 'UHD'].map(r => { const b = el('button', { type: 'button', textContent: r ? RES[r] : t('cat.all'), 'aria-pressed': r === res }); b.onclick = () => { res = r; all = false; chips(); list(); }; return b; })); }
+const icon = k => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + k); s.append(u); return s; };
+const resOf = p => p.size ? p.name.match(/(UHD|FHD|HD)/)?.[1] : '';
+function sorts() { $('#sort').replaceChildren(...[0, 1, 2, 3].map(i => el('option', { value: i, textContent: t('sort.' + i), selected: i === order }))); } $('#sort').onchange = e => { order = +e.target.value; list(); };
+function matches() { const q = query.toLowerCase().replace(/["”″]|inch|zoll|吋/g, '').trim().split(/\s+/).filter(Boolean); const L = DATA.filter(p => { if (cat === 'saved' ? !fav.has(p.id) : !inCat(p, cat)) return false; if (res && resOf(p) !== res) return false; const h = `${p.name} ${p.desc} ${t('cat.' + p.cat)} ${T.en['cat.' + p.cat]}`.toLowerCase(); return q.every(w => /^\d+([.,]\d+)?$/.test(w) && p.size ? String(p.size).startsWith(w.replace(',', '.')) || (w.length > 2 && h.includes(w)) : h.includes(w)); });
+  const big = p => p.size || (p.cat === 'tablet' ? parseFloat(p.desc) || 10 : 0); return order === 3 ? L.sort((a, b) => label(a).localeCompare(label(b), 'en', { numeric: true })) : order ? L.sort((a, b) => (big(a) - big(b)) * (order === 1 ? 1 : -1) || 0) : L; }
 function addBtn(p, cls = 'add') { const b = el('button', { type: 'button', className: cls }); const paint = () => { const on = picked.has(p.id); b.textContent = t(on ? 'cat.added' : 'cat.add'); b.setAttribute('aria-pressed', on); }; paint(); b.setAttribute('aria-describedby', 'p' + p.id); b.onclick = () => { picked.has(p.id) ? picked.delete(p.id) : picked.add(p.id); paint(); basket(); }; return b; }
-function list() {
-  const m = matches(), show = all || m.length <= 24 ? m : m.slice(0, 20);
-  $('#grid').replaceChildren(...show.map(p => { const b = el('button', { type: 'button', className: 'tile' }, el('span', { className: p.g ? 'lit' : 'lit sign' }, el('img', photo(p.id, shots(p)[0], '(max-width:560px) 46vw, (max-width:1080px) 31vw, 340px'))), el('strong', { textContent: label(p), id: 'p' + p.id })); b.onclick = () => sheet(p); return el('li', {}, b, el('p', { textContent: sub(p) }), addBtn(p)); }));
-  $('#count').textContent = m.length === 1 ? t('cat.count1') : t('cat.count', { n: m.length }); $('#none').hidden = m.length > 0; $('#none span').textContent = t('cat.none', { q: query });
-  $('#more').hidden = show.length === m.length; $('#more').textContent = t('cat.more', { n: m.length });
-}
-$('#q').oninput = e => { query = e.target.value; all = false; list(); }; $('#more').onclick = () => { all = true; list(); };
-document.addEventListener('click', e => { const a = e.target.closest('[data-cat]'); if (a) { cat = a.dataset.cat; query = $('#q').value = ''; all = false; chips(); list(); } });
+/* heart and compare buttons share one look: pressed = in the list */
+function mark(b, k, id) { const paint = () => { const on = lists[k].has(id); b.setAttribute('aria-pressed', on); const l = t(k === 'fav' ? (on ? 'pp.saved' : 'pp.save') : on ? 'pp.cmpd' : 'pp.cmp'); b.setAttribute('aria-label', l); b.title = l; }; paint(); b.onclick = () => { if (k === 'cmp' && !cmp.has(id) && cmp.get().length >= 4) cmp.flip(cmp.get()[0]); lists[k].flip(id); paint(); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); if (k === 'fav') { chips(); if (cat === 'saved') list(); } else dock(); }; return b; }
+const markBtn = (p, k, cls) => { const b = el('button', { type: 'button', className: 'ico ' + cls }, icon(k === 'fav' ? 'heart' : 'cmp')); b.setAttribute('aria-describedby', 'p' + p.id); return mark(b, k, p.id); };
 
-/* ---------- spec sheet ---------- */
-const dlg = $('#sheet');
-function sheet(p) {
-  $('#shName').textContent = label(p); $('#shDesc').textContent = sub(p);
-  const S = shots(p), pic = i => { $('#shImg').src = large(p.id, S[i]); $('#shImg').alt = label(p); $('.shot').classList.toggle('sign', S[i] !== 'm'); [...$('#shThumbs').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j)); };
-  $('#shThumbs').replaceChildren(...(S.length > 1 ? S.map((s, i) => { const b = el('button', { type: 'button', 'aria-label': `${i + 1} / ${S.length}` }, el('img', { src: src(p.id, s), alt: '' })); b.onclick = () => pic(i); return b; }) : [])); pic(0);
-  const add = addBtn(p, 'btn'); add.id = 'shAdd'; $('#shAdd').replaceWith(add); add.addEventListener('click', list);
-  $('#shSpecs').replaceChildren(...p.secs.flatMap(([h, rows]) => { const kv = rows.filter(Array.isArray), li = rows.filter(r => !Array.isArray(r)), out = [el('h4', { textContent: spec(h, lang) })]; if (li.length) out.push(el('ul', {}, ...li.map(x => el('li', { textContent: x })))); if (kv.length) out.push(el('table', {}, el('tbody', {}, ...kv.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', textContent: spec(k, lang) }), el('td', { textContent: v })))))); return out; }));
-  dlg.showModal(); dlg.firstElementChild.scrollTop = 0; $('#shName').focus();
+/* other pictures of a product: point at it to see them, move across to go through them. On touch, whatever is in the middle of the screen shows its second picture. */
+const alts = p => [...(SCENE[p.id] ? [{ get s() { return sceneUrl(p.id, 'q'); }, full: 1 }] : []), ...shots(p).slice(1, 6).map(i => ({ get s() { return src(p.id, i); } })), ...(p.r ? [{ get s() { return src(p.id, 'r'); } }] : [])];
+function lively(host, box, p) {
+  const L = alts(p); if (!L.length) return; let at = -1, ims = null; const bars = L.length > 1 ? el('span', { className: 'bars', 'aria-hidden': 'true' }, ...L.map(() => el('i'))) : null;
+  const show = i => { if (!ims) { ims = L.map(a => el('img', { alt: '', className: 'alt' + (a.full ? ' full' : '') })); box.append(...ims, ...(bars ? [bars] : [])); } if (i === at) return; at = i; const im = ims[i]; if (im && !im.src) im.src = L[i].s; box.classList.toggle('live', i >= 0); const on = () => ims.forEach((x, j) => x.classList.toggle('on', j === at)); im && !im.complete ? im.decode().then(on, on) : on(); bars && [...bars.children].forEach((b, j) => b.classList.toggle('on', j === i)); };
+  host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(0); }); host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') show(-1); });
+  host.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || at < 0) return; const r = box.getBoundingClientRect(); if (e.clientY < r.bottom) show(clamp(Math.floor((e.clientX - r.left) / r.width * L.length), 0, L.length - 1)); });
+  host.addEventListener('focusin', () => { if (host.matches(':focus-visible')) show(0); }); host.addEventListener('focusout', () => show(-1)); box._show = show; middle?.observe(box);
 }
-$('#shX').onclick = () => dlg.close(); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+const middle = matchMedia('(hover:none)').matches && !reduced ? new IntersectionObserver(es => es.forEach(e => { clearTimeout(e.target._t); if (e.isIntersecting) e.target._t = setTimeout(() => e.target._show(0), 260); else e.target._show(-1); }), { rootMargin: '-46% 0px -46% 0px' }) : null;
+
+function list() {
+  middle?.disconnect(); const m = matches(), show = all || m.length <= 24 ? m : m.slice(0, 20);
+  $('#grid').replaceChildren(...show.map(p => { const lit = el('span', { className: p.g ? 'lit' : 'lit sign' }, el('img', photo(p.id, shots(p)[0], '(max-width:560px) 46vw, (max-width:1080px) 31vw, 340px'))), b = el('button', { type: 'button', className: 'tile' }, lit, el('strong', { textContent: label(p), id: 'p' + p.id })); b.onclick = () => sheet(p); lively(b, lit, p); return el('li', {}, b, markBtn(p, 'fav', 'heart'), el('p', { textContent: sub(p) }), el('div', { className: 'acts' }, addBtn(p), markBtn(p, 'cmp', 'cm'))); }));
+  $('#count').textContent = m.length === 1 ? t('cat.count1') : t('cat.count', { n: m.length }); $('#none').hidden = m.length > 0; $('#none span').textContent = cat === 'saved' && !fav.get().length ? t('cat.nosaved') : t('cat.none', { q: query || t('cat.' + cat) }); $('#none a').hidden = cat === 'saved' && !fav.get().length;
+  $('#more').hidden = show.length === m.length; $('#more').textContent = t('cat.more', { n: m.length }); recent();
+}
+function recent() { const L = store.list('seen').get().map(i => DATA.find(p => p.id === i)).slice(0, 8), box = $('#seen'); box.hidden = L.length < 2; if (!box.hidden) box.replaceChildren(el('h3', { textContent: t('pp.seen') }), el('ul', { className: 'strip small' }, ...L.map(p => { const lit = el('span', { className: 'lit' }, el('img', photo(p.id, shots(p)[0], '180px'))), b = el('button', { type: 'button', className: 'tile' }, lit, el('strong', { textContent: label(p) })); lively(b, lit, p); b.onclick = () => sheet(p); return el('li', {}, b); }))); }
+$('#q').oninput = e => { query = e.target.value; all = false; list(); }; $('#more').onclick = () => { all = true; list(); };
+document.addEventListener('click', e => { const a = e.target.closest('[data-cat]'); if (a) { cat = a.dataset.cat; res = ''; query = $('#q').value = ''; all = false; chips(); list(); } });
+
+/* ---------- product page, comparison, questions, contact ---------- */
+const table = p => p.secs.flatMap(([h, rows]) => { const kv = rows.filter(Array.isArray), li = rows.filter(r => !Array.isArray(r)), out = [el('h4', { textContent: spec(h, lang) })]; if (li.length) out.push(el('ul', {}, ...li.map(x => el('li', { textContent: x })))); if (kv.length) out.push(el('table', {}, el('tbody', {}, ...kv.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', textContent: spec(k, lang) }), el('td', { textContent: v })))))); return out; });
+const groupOf = p => Object.keys(GROUP).find(g => GROUP[g].includes(p.cat)) || p.cat;
+let toastT = 0; function toast(s) { let b = $('#toast'); b?.remove(); b = el('div', { id: 'toast', role: 'status', textContent: s }); ($('dialog[open]') || document.body).append(b); clearTimeout(toastT); toastT = setTimeout(() => b.remove(), 2600); }
+let page = null, world = null; const sheet = p => page.open(p);
+
+function dock(host) {
+  const d = $('#dock'); if (host) host.append(d); const L = cmp.get(); d.hidden = !L.length; document.documentElement.classList.toggle('docked', !!L.length); if (!L.length) return;
+  const go = el('button', { type: 'button', className: 'btn small', textContent: t(L.length > 1 ? 'cmp.go' : 'cmp.one', { n: L.length }), disabled: L.length < 2 }), x = el('button', { type: 'button', className: 'ico', 'aria-label': t('cmp.clear'), title: t('cmp.clear') }, icon('x')); go.onclick = compare; x.onclick = () => { cmp.clear(); dock(); remark(); };
+  d.replaceChildren(el('div', { className: 'mini' }, ...L.map(id => { const p = DATA.find(q => q.id === id); return el('img', { src: src(id, shots(p)[0]), alt: label(p), title: label(p) }); })), go, x);
+}
+function remark() { list(); if (page?.isOpen) mark($('#ppCmp'), 'cmp', page.p.id); }
+const cmpDlg = $('#cmp');
+function compare() { compareTable(); if (!cmpDlg.open) cmpDlg.showModal(); }
+function compareTable() {
+  const L = cmp.get().map(i => DATA.find(p => p.id === i)); if (!L.length) return cmpDlg.close(); const only = $('#cmpDiff').checked, keys = [], cell = new Map(), put = (k, p, v) => { if (!cell.has(k)) { cell.set(k, {}); keys.push(k); } const c = cell.get(k); c[p.id] = c[p.id] ? c[p.id] + ', ' + v : v; };
+  const same = L.every(p => groupOf(p) === groupOf(L[0])); for (const p of L) for (const [h, rows] of p.secs) if (h !== 'Accessories') for (const r of rows) if (Array.isArray(r)) put(spec(h === 'Atv system' || h === 'Dtv system' ? h : r[0], lang) + (h === 'Atv system' || h === 'Dtv system' ? `, ${spec(r[0], lang)}` : ''), p, r[1]);
+  if (same) for (const p of L) for (const [h, rows] of p.secs) if (/^Feature/.test(h)) for (const r of rows) if (!Array.isArray(r) && r.length < 60) put(r, p, '\u2713');
+  const rows = keys.filter(k => { const c = cell.get(k), n = L.filter(p => c[p.id]).length; if (n < (L.length > 2 ? 2 : 1) && !Object.values(c).includes('\u2713')) return false; return !only || new Set(L.map(p => c[p.id] || '')).size > 1; });
+  $('#cmpT').style.setProperty('--k', L.length); $('#cmpT').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('td'), ...L.map(p => { const x = el('button', { type: 'button', className: 'ico', 'aria-label': t('q.remove', { x: label(p) }) }, icon('x')), o = el('button', { type: 'button', className: 'tile' }, el('span', { className: 'lit' }, el('img', { src: src(p.id, shots(p)[0]), alt: '' })), el('strong', { textContent: label(p) })); x.onclick = () => { cmp.flip(p.id); compareTable(); dock(); remark(); }; o.onclick = () => { cmpDlg.close(); sheet(p); }; const a = addBtn(p); a.addEventListener('click', list); return el('th', { scope: 'col' }, x, o, a); }))), el('tbody', {}, ...rows.map(k => { const c = cell.get(k), diff = new Set(L.map(p => c[p.id] || '')).size > 1; return el('tr', { className: diff ? 'diff' : '' }, el('th', { scope: 'row', textContent: k }), ...L.map(p => { const v = c[p.id]; return el('td', { textContent: v || '\u2013', ...(v === '\u2713' ? { 'aria-label': t('cmp.yes'), className: 'yes' } : v ? {} : { className: 'nil' }) }); })); }))));
+}
+$('#cmpDiff').onchange = compareTable; $('#cmpX').onclick = () => cmpDlg.close(); cmpDlg.onclick = e => { if (e.target === cmpDlg) cmpDlg.close(); };
+
+const faqOpen = new Set([0]); function faqs() { $('#faqs').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => { const d = el('details', { open: faqOpen.has(i) }, el('summary', { textContent: t(`faq.${i}.q`) }), el('p', { textContent: t(`faq.${i}.a`) })); d.ontoggle = () => { d.open ? faqOpen.add(i) : faqOpen.delete(i); }; return d; })); }
+const helpB = $('#helpB'), helpC = $('#helpCard'), helpO = o => { helpC.hidden = !o; helpB.setAttribute('aria-expanded', o); }; helpB.onclick = () => helpO(helpC.hidden); document.addEventListener('click', e => { if (!helpC.hidden && (!e.target.closest('#help') || e.target.closest('#helpCard a'))) helpO(false); }); $('#toTop').onclick = () => scrollTo({ top: 0, behavior: 'instant' });
+{ const io = new IntersectionObserver(es => { es.forEach(e => { e.target._in = e.isIntersecting; }); $('#help').classList.toggle('on', ['#show', '#company', '#catalogue', '#faq', '#quote'].some(q => $(q)._in)); }, { rootMargin: '-40% 0px 0px 0px' }); for (const q of ['#show', '#company', '#catalogue', '#faq', '#quote']) io.observe($(q)); }
 
 /* ---------- quote ---------- */
 const form = $('#form');
@@ -108,7 +154,7 @@ new IntersectionObserver(([e]) => { show.seen = e.isIntersecting; }, { rootMargi
 /* two rows of products that never stop, in opposite directions; scrolling gives them a push */
 const band = $('#drift'), RUN = 3, rows = [...band.children].map((ul, r) => {
   const ids = [[108, 92, 100, 110, 103, 88, 86, 73, 83], [90, 104, 97, 111, 84, 81, 94, 85, 101]][r];
-  for (let n = 0; n < RUN; n++) ul.append(...ids.map(id => { const p = DATA.find(x => x.id === id), b = el('button', { type: 'button', 'aria-label': p.name, tabIndex: n ? -1 : 0 }, el('img', photo(id, shots(p)[0], '(max-width:800px) 160px, 300px'))); b.onclick = () => sheet(p); return el('li', n ? { 'aria-hidden': 'true' } : {}, b); }));
+  for (let n = 0; n < RUN; n++) ul.append(...ids.map(id => { const p = DATA.find(x => x.id === id), b = el('button', { type: 'button', 'aria-label': p.name, tabIndex: n ? -1 : 0 }, el('img', photo(id, shots(p)[0], '(max-width:800px) 160px, 300px'))); b.onclick = () => sheet(p); lively(b, b, p); return el('li', n ? { 'aria-hidden': 'true' } : {}, b); }));
   return { ul, x: 0 };
 });
 if (reduced) band.style.overflowX = 'auto';
@@ -120,7 +166,7 @@ function drift(dt) {
   push += (clamp(dy, -60, 60) * 14 - push) * (1 - Math.exp(-dt * 6));
   rows.forEach((o, i) => { const len = o.ul.scrollWidth / RUN; o.x += (i ? -1 : 1) * ((bandHeld ? 0 : 42) + Math.abs(push)) * dt; o.x = ((o.x % len) + len) % len; o.ul.style.transform = `translate3d(${(-o.x).toFixed(1)}px,0,0)`; });
 }
-let stripAt = 0; (function strips(now) { requestAnimationFrame(strips); const dt = Math.min(((now || 0) - stripAt) / 1000, .05); stripAt = now || 0; if (dt > 0) { drift(dt); show.step(dt); } })();
+let stripAt = 0; (function strips(now) { requestAnimationFrame(strips); const dt = Math.min(((now || 0) - stripAt) / 1000, .05); stripAt = now || 0; if (dt > 0 && !page?.isOpen) { drift(dt); show.step(dt); world?.step(dt); } })();
 
 /* ---------- clocks, menu ---------- */
 const clock = () => { const o = { hour: '2-digit', minute: '2-digit', hour12: false }, d = new Date(); $('#tYou').textContent = d.toLocaleTimeString('en-GB', o); $('#tWe').textContent = d.toLocaleTimeString('en-GB', { ...o, timeZone: 'Asia/Taipei' }); };
@@ -157,7 +203,7 @@ const tcat = c => t('cat.' + c);
 let scene = null; const canvas = $('#stage');
 try { if (location.search.includes('no3d')) throw 0; scene = createScene(canvas, { reduced }); } catch (e) { document.documentElement.classList.add('no3d'); for (const [s, id] of [['hero', '82-m'], ['range', '133-m'], ['process', '104-0']]) $(`#${s} .pin`).append(el('span', { className: 'lit still' }, el('img', { src: src(...id.split('-')), alt: '' }))); }
 
-$('#brand').oninput = e => { const v = e.target.value.trim(); scene?.setBrand(v); form.elements.company.value = v; }; $('#brand').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+const setBrand = v => { scene?.setBrand(v); form.elements.company.value = v; }; $('#brand').oninput = e => { const v = e.target.value.trim(); setBrand(v); page.brand(v); }; $('#brand').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
 let cur = null, prev = 0, rest = 0;
 /* Too slow while scrolling? Try a lighter picture, and keep it only if it really helps: a screen or battery saver that is limited to 30 frames a second would gain nothing and just look worse. */
@@ -168,7 +214,7 @@ function watchPace(raw, moving) {
   if (pace.before && avg > pace.before * .88) { scene.level--; pace.settled = true; } else if (avg > .024 && scene.level < 2) { pace.before = avg; scene.level++; } else pace.settled = scene.level > 0;
 }
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - prev) / 1000; prev = now; const dt = Math.min(raw, .05), goal = timeline(scrollY);
+  requestAnimationFrame(loop); const raw = (now - prev) / 1000; prev = now; if (page?.isOpen) return; const dt = Math.min(raw, .05), goal = timeline(scrollY);
   if (goal >= 9.98 && cur > 9.95) { cur = goal; return; } // canvas is covered: stop drawing
   cur = cur === null || reduced || Math.abs(goal - cur) > 1.6 ? goal : cur + (goal - cur) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - cur) < 1e-4) cur = goal;
   rest = Math.abs(goal - cur) > 2e-4 ? 0 : rest + raw; scene.motion(rest < .15); watchPace(raw, rest === 0);
@@ -176,7 +222,9 @@ function loop(now) {
 
 }
 addEventListener('resize', measure);
+page = productPage({ $, el, t, spec, DATA, src, large, shots, photo, label, sub, addBtn, SCENE, sceneUrl, reduced, lively, store, toast, table, mark, lang: () => lang, group: groupOf, dock, seen: recent, refresh: () => { list(); chips(); }, brand: v => { $('#brand').value = v; setBrand(v); } });
+world = places({ $, el, t, DATA, SCENE, ORDER, sceneUrl, label, reduced, open: sheet });
 let first = 'en'; try { first = localStorage.jaynicsLang || first; } catch {} const asked = new URLSearchParams(location.search).get('lang'); if (T[asked]) first = asked; else if (!T[first]) first = 'en';
-setLang(first);
-if (scene) { const f = document.fonts, go = () => scene.setBrand($('#brand').value.trim(), false); Promise.race([Promise.all([f.load('700 40px "Hanken Grotesk"')]), new Promise(r => setTimeout(r, 1500))]).then(() => { go(); measure(); setTimeout(() => scene.powerOn(), 250); requestAnimationFrame(loop); }); window.__jaynics = { scene, timeline, set: v => { cur = v; } }; }
+setLang(first); page.route();
+if (scene) { const f = document.fonts, go = () => scene.setBrand($('#brand').value.trim(), false); Promise.race([Promise.all([f.load('700 40px "Hanken Grotesk"')]), new Promise(r => setTimeout(r, 1500))]).then(() => { go(); measure(); setTimeout(() => scene.powerOn(), 250); requestAnimationFrame(loop); }); window.__jaynics = { scene, timeline, set: v => { cur = v; } }; } (window.__jaynics ??= {}).page = page; window.__jaynics.world = world;
 addEventListener('load', measure);
