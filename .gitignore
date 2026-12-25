@@ -1,0 +1,6 @@
+node_modules/
+# generated copies, not needed to run or edit the site
+jaynics-preview.html
+jaynics-site.zip
+for-phone/
+.DS_Store
