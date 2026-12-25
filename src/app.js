@@ -90,7 +90,13 @@ menu.onclick = () => openMenu(menu.getAttribute('aria-expanded') !== 'true'); $(
 
 /* ---------- scroll → timeline ---------- */
 const secs = ['hero', 'parts', 'sizes', 'range', 'process'].map(i => $('#' + i)); let marks = [], vh = 1;
-function measure() { vh = innerHeight; marks = secs.map(s => { const a = s.offsetTop; return [a, Math.max(a + 1, a + s.offsetHeight - $('.pin').offsetHeight)]; }); }
+// how much of the screen each section's text needs, with its longest step open; the 3D scene and the white backing use what is left
+function room(p) {
+  const c = p.querySelector('.copy'), st = c.querySelector('.steps'); let top = c.offsetTop;
+  if (st) { const li = [...st.children], open = li.reduce((s, l) => s + l.querySelector('button').offsetHeight, 0) + Math.max(...li.map(l => l.querySelector('p').scrollHeight)); top -= Math.max(0, Math.max(open, parseFloat(getComputedStyle(st).minHeight) || 0) - st.offsetHeight); }
+  const end = c.offsetLeft + c.offsetWidth; p.style.setProperty('--ct', top + 'px'); p.style.setProperty('--cr', end + 'px'); return [top, end];
+}
+function measure() { vh = innerHeight; const r = $$('.scene .pin').map(room); scene?.fit(r); marks = secs.map(s => { const a = s.offsetTop; return [a, Math.max(a + 1, a + s.offsetHeight - $('.pin').offsetHeight)]; }); }
 function timeline(y) { for (let i = 0; i < marks.length; i++) { const [a, b] = marks[i], nx = marks[i + 1]?.[0] ?? b + vh; if (y < a) return 0; if (y <= b) return 2 * i + (y - a) / (b - a); if (y < nx) return 2 * i + 1 + (y - b) / (nx - b); } return 10; }
 const goTo = (i, f) => { const [a, b] = marks[i]; scrollTo({ top: a + (b - a) * f }); };
 $$('#parts .steps button').forEach((b, i) => b.onclick = () => goTo(1, .13 + (i + .55) * .125)); $$('#process .steps button').forEach((b, i) => b.onclick = () => goTo(4, (i + .5) / 6));

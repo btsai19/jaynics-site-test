@@ -1,15 +1,16 @@
-// node build.mjs → site/ (upload this folder) and jaynics-preview.html (everything in one file)
+// node build.mjs → site/ (upload this folder). Add --link to also write link/, the version for the private preview link.
 import { build } from 'esbuild'; import fs from 'node:fs'; import path from 'node:path';
 const R = import.meta.dirname, S = path.join(R, 'src'), O = path.join(R, 'site');
 await build({ entryPoints: [S + '/app.js'], bundle: true, minify: true, format: 'iife', target: 'es2021', outfile: O + '/app.js', legalComments: 'none' });
 const html = fs.readFileSync(S + '/index.html', 'utf8').replace('{{LOGO}}', fs.readFileSync(S + '/logo.svg', 'utf8')), css = fs.readFileSync(S + '/style.css', 'utf8');
 fs.writeFileSync(O + '/index.html', html); fs.writeFileSync(O + '/style.css', css);
-const pv = process.argv[2]; if (pv) {
-  const b64 = (f, t) => `data:${t};base64,` + fs.readFileSync(f).toString('base64');
-  const c = css.replace(/url\((fonts\/[^)]+)\)/g, (_, f) => `url(${b64(path.join(O, f), 'font/woff2')})`);
-  const imgs = Object.fromEntries(fs.readdirSync(pv).filter(f => f.endsWith('.webp')).map(f => [f.slice(0, -5), b64(path.join(pv, f), 'image/webp')]));
-  const js = fs.readFileSync(O + '/app.js', 'utf8').replace(/<\/script/gi, '<\\/script');
-  let h = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>${c}</style>`).replace('<script src="app.js" defer></script>', () => `<script>window.__IMG=${JSON.stringify(imgs)}</script><script>${js}</script>`);
-  fs.writeFileSync(path.join(R, 'jaynics-preview.html'), h); console.log('preview', (h.length / 1e6).toFixed(1) + ' MB');
+if (process.argv.includes('--link')) { // link/: the same site for the private preview link, with the 289 product photos packed into a few files
+  const about = 'A company website for an electronics supplier. Scrolling takes a 3D TV apart, grows it through its sizes and moves on to tablets, watches, speakers and home appliances; below are a searchable product catalogue and a quote form. White page, black type, red accents. English, Traditional Chinese and German.';
+  const keep = fs.readFileSync(S + '/keep-fields.html', 'utf8').trim();
+  const L = path.join(R, 'link'), N = 5; fs.mkdirSync(L, { recursive: true }); for (const f of ['app.js', 'style.css', 'fonts']) fs.cpSync(path.join(O, f), path.join(L, f), { recursive: true });
+  const photos = fs.readdirSync(path.join(O, 'img')).filter(f => f.endsWith('.webp')).sort((a, b) => a.split('-')[1].localeCompare(b.split('-')[1])); // first photo of every product comes first
+  const size = Math.ceil(photos.length / N), swap = "document.querySelectorAll('img').forEach(i=>{const k=(i.getAttribute('src')||'').match(/^img\\/(.+)\\.webp$/);if(k&&__IMG[k[1]])i.src=__IMG[k[1]]});";
+  for (let i = 0; i < N; i++) fs.writeFileSync(path.join(L, `photos-${i + 1}.js`), 'window.__IMG=Object.assign(window.__IMG||{},' + JSON.stringify(Object.fromEntries(photos.slice(i * size, (i + 1) * size).map(f => [f.slice(0, -5), 'data:image/webp;base64,' + fs.readFileSync(path.join(O, 'img', f)).toString('base64')]))) + ');' + swap);
+  fs.writeFileSync(path.join(L, 'index.html'), html.replace('</title>', () => `</title>\n<meta name="claude:search" content="${about}">`).replace('</body>', () => [...Array(N)].map((_, i) => `<script src="photos-${i + 1}.js" defer></script>\n`).join('') + keep + '\n</body>'));
 }
 console.log('app.js', (fs.statSync(O + '/app.js').size / 1e3).toFixed(0) + ' KB');

@@ -152,10 +152,19 @@ export function createScene(canvas, { reduced = false } = {}) {
   ];
 
   let quality = 1, w = 1, h = 1, stage = [0, 0, 1, 1];
+  /* where products may live, as x, y, w, h of the canvas: whatever the text of the current section leaves free */
+  let rooms = null; // per section: [px where its text starts, px where its text ends], measured by the page
+  const place = T => {
+    const css = getComputedStyle(document.documentElement), px = n => parseFloat(css.getPropertyValue(n)) || 0, tall = w < h && w <= 1100; // tall: same rule as the portrait layout in style.css
+    const n = rooms ? rooms.length : 0, a = Math.min(Math.floor(Math.max(T, 0) / 2), n - 1), b = Math.min(a + 1, n - 1), k = ss(2 * a + 1, 2 * a + 2, T), mix = q => rooms[a][q] + (rooms[b][q] - rooms[a][q]) * k;
+    if (tall) { const y = .07 + clamp(px('--sat') / h, 0, .15); stage = [0, y, 1, n ? clamp(mix(0) / h - y - .015, .15, .50) : .50]; }
+    else if (w > 900) stage = [.36, .04, .64, .92];
+    else { const x = n ? clamp(mix(1) / w + .015, .40, .60) : .44; stage = [x, .13, 1 - x - px('--sar') / w, .84]; }
+  };
   const resize = () => {
     w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight;
     const dpr = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75) * quality; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-    stage = w > 900 ? [.36, .04, .64, .92] : w > h ? [.44, .06, .56, .9] : [0, .07, 1, .50]; // x, y, w, h of the area products live in
+    place(0);
     camera.aspect = w / h; dustU.uPx.value = h * dpr / (2 * Math.tan(camera.fov * Math.PI / 360));
   };
   resize(); addEventListener('resize', resize);
@@ -176,7 +185,9 @@ export function createScene(canvas, { reduced = false } = {}) {
     setBrand(n, pulse = true) { brand = n; branded.forEach(t => t.redraw(brand)); if (pulse) pulseAt = clock; },
     powerOn() { onAt = clock; },
     lower() { quality = Math.max(.55, quality * .82); resize(); },
+    fit(r) { rooms = r; },
     frame(T, dt) {
+      place(T);
       clock += reduced ? 0 : dt; const t = clock;
       S.uT.value = t + 4; S.uPulse.value = reduced ? 9 : (t - pulseAt); S.uOn.value = reduced ? 1 : onAt < 0 ? 0 : clamp((t - onAt) * .9, 0, 3);
 

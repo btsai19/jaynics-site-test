@@ -72,12 +72,12 @@
   <div><h2 data-t="q.h">Tell us what you need.</h2><p data-t="q.p">This writes an email to our sales team. You can check it before you send it.</p>
     <dl class="contact"><div><dt data-t="ft.mail">Email</dt><dd><a href="mailto:sales@jaynics.com">sales@jaynics.com</a></dd></div><div><dt data-t="ft.phone">Phone</dt><dd><a href="tel:+886286982088">+886 (2) 8698 2088</a></dd></div><div><dt data-t="ft.addr">Address</dt><dd>22F, No. 87, Minfu St., Linkou Dist.,<br>New Taipei City 244008, Taiwan</dd></div></dl></div>
   <form id="form" novalidate>
-    <div class="f2"><label><span data-t="q.name">Your name</span><input name="name" autocomplete="name" required></label><label><span data-t="q.company">Brand or company</span><input name="company" autocomplete="organization"></label></div>
-    <div class="f2"><label><span data-t="q.mail">Email</span><input name="email" type="email" autocomplete="email" required></label><label><span data-t="q.country">Country</span><input name="country" autocomplete="country-name"></label></div>
+    <div class="f2"><label><span data-t="q.name">Your name</span><input id="f-name" name="name" autocomplete="name" required></label><label><span data-t="q.company">Brand or company</span><input id="f-company" name="company" autocomplete="organization"></label></div>
+    <div class="f2"><label><span data-t="q.mail">Email</span><input id="f-email" name="email" type="email" autocomplete="email" required></label><label><span data-t="q.country">Country</span><input id="f-country" name="country" autocomplete="country-name"></label></div>
     <div class="items"><span class="lab" data-t="q.items">Products</span><ul id="items"></ul><p id="noitems" data-t="q.noitems"></p></div>
-    <fieldset><legend data-t="q.cust">What should carry your brand?</legend><label class="ck"><input type="checkbox" name="c" value="Product logo"><span data-t="q.c0">Product logo</span></label><label class="ck"><input type="checkbox" name="c" value="Packaging"><span data-t="q.c1">Packaging</span></label><label class="ck"><input type="checkbox" name="c" value="Manual and translation"><span data-t="q.c2">Manual and translation</span></label></fieldset>
-    <label><span data-t="q.qty">Quantity</span><input name="qty" data-ph="q.qtyph" placeholder="e.g. 500 units"></label>
-    <label><span data-t="q.msg">Anything else</span><textarea name="msg" rows="4" data-ph="q.msgph" placeholder="Target price, certificates, delivery date"></textarea></label>
+    <fieldset><legend data-t="q.cust">What should carry your brand?</legend><label class="ck"><input id="f-c1" type="checkbox" name="c" value="Product logo"><span data-t="q.c0">Product logo</span></label><label class="ck"><input id="f-c2" type="checkbox" name="c" value="Packaging"><span data-t="q.c1">Packaging</span></label><label class="ck"><input id="f-c3" type="checkbox" name="c" value="Manual and translation"><span data-t="q.c2">Manual and translation</span></label></fieldset>
+    <label><span data-t="q.qty">Quantity</span><input id="f-qty" name="qty" data-ph="q.qtyph" placeholder="e.g. 500 units"></label>
+    <label><span data-t="q.msg">Anything else</span><textarea id="f-msg" name="msg" rows="4" data-ph="q.msgph" placeholder="Target price, certificates, delivery date"></textarea></label>
     <div class="row"><button class="btn" data-t="q.send">Open as email</button><button type="button" class="btn ghost" id="copy" data-t="q.copy">Copy the text</button></div>
     <p class="status" id="status" role="status"></p>
   </form>
