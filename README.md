@@ -1,8 +1,8 @@
 # Jaynics website (redesign draft)
 
-## [Open the website preview](https://claude.ai/artifact/FHehKfohHbdUL1VTzeR3TF)
+## [Open the website](https://btsai19.github.io/jaynics-site-test/)
 
-The preview is private: sign in to the Claude account that owns it, or ask the owner to share it from the page's Share menu.
+GitHub Pages updates it a minute or two after every push to `main`. The front page (`index.html`) only forwards to `site/`.
 
 ## What is in here
 
