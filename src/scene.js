@@ -130,7 +130,7 @@ export function createScene(canvas, { reduced = false } = {}) {
 
   /* ---------- camera: a target, an angle, and how much world must fit in the stage ---------- */
   const VIEW = [ // T, [x,y,z, yaw,pitch, width,height]
-    [0, [TX, 1.10, 0, 0, .05, 3.35, 2.6]], [1, [TX, 1.2, 0, 0, .09, 4.0, 3.0]],
+    [0, [TX, 1.04, 0, 0, .10, 9.15, 2.7]], [.25, [TX, 1.04, 0, 0, .10, 9.15, 2.7]], [1, [TX, 1.2, 0, 0, .09, 4.0, 3.0]],
     [2, [TX, 1.25, 0, .0, .15, 4.6, 3.3]], [3, [TX, 1.25, 0, 0, .12, 4.4, 3.2]],
     [3.8, [TX, 1.42, 0, 0, .035, 5.5, 3.5]], [5, [TX, 1.42, 0, 0, .035, 5.5, 3.5]],
   ];
@@ -150,18 +150,17 @@ export function createScene(canvas, { reduced = false } = {}) {
     [-.6, [FAM + .1, 1.05, 0, 0, .13, 7.0, 3.7]], [.55, [FAM + .1, 1.05, 0, 0, .13, 6.6, 3.6]], [1.05, [FAM, 1.2, 0, 0, .08, 4.1, 3.0]], [1.7, [FAM, 1.2, 0, .05, .08, 4.0, 2.9]],
     [2.05, [FAM, 2.0, 0, .30, .22, 5.0, 5.0]], [2.45, [FAM, 1.9, 0, .32, .26, 5.0, 5.0]], [2.95, [FAM, 1.2, 0, .22, .16, 4.7, 3.3]],
     [3.35, [FAM + 1.2, 1.1, 0, -.85, .30, 8.2, 5.2]], [4.05, [FAM + .6, 1.1, 0, -.95, .28, 7.4, 4.8]], [4.8, [FAM + .4, 1.2, 0, -.80, .22, 6.4, 4.3]],
-    [5.3, [FAM, 2.6, 0, -.34, .14, 13, 7.6]], [6, [FAM, 3.0, 0, -.16, .10, 17, 9.2]],
+    [5.25, [FAM, 4.2, 0, -.34, .14, 16, 10.6]], [6, [FAM, 4.4, 0, -.16, .10, 21, 11.6]],
   ];
 
   let level = 0, moving = false, turn = 0, w = 1, h = 1, stage = [0, 0, 1, 1];
   /* where products may live, as x, y, w, h of the canvas: whatever the text of the current section leaves free */
-  let rooms = null; // per section: [px where its text starts, px where its text ends], measured by the page
+  let rooms = null, tall = false, snug = false; // per section: x, y, width, height in px of its empty box
   const place = T => {
-    const css = getComputedStyle(document.documentElement), px = n => parseFloat(css.getPropertyValue(n)) || 0, tall = w < h && w <= 1100; // tall: same rule as the portrait layout in style.css
-    const n = rooms ? rooms.length : 0, a = Math.min(Math.floor(Math.max(T, 0) / 2), n - 1), b = Math.min(a + 1, n - 1), k = ss(2 * a + 1, 2 * a + 2, T), mix = q => rooms[a][q] + (rooms[b][q] - rooms[a][q]) * k;
-    if (tall) { const y = .07 + clamp(px('--sat') / h, 0, .15); stage = [0, y, 1, n ? clamp(mix(0) / h - y - .015, .15, .50) : .50]; }
-    else if (w > 900) { const y = clamp(80 / h, .06, .16); stage = [.36, y, .615, .97 - y]; } // below the menu bar
-    else { const x = n ? clamp(mix(1) / w + .015, .40, .60) : .44; stage = [x, .13, 1 - x - px('--sar') / w, .84]; }
+    tall = w < h && w <= 1100; // same rule as the portrait layout in style.css
+    snug = tall || w <= 900; // small stage: a tighter line-up
+    const n = rooms ? rooms.length : 0, a = Math.min(Math.floor(Math.max(T, 0) / 2), n - 1), b = Math.min(a + 1, n - 1), k = ss(2 * a + 1, 2 * a + 2, T), mid = q => rooms[a][q] + (rooms[b][q] - rooms[a][q]) * k; // each hand-over also slides the stage from one box to the next
+    stage = n ? [mid(0) / w, mid(1) / h, Math.max(.2, mid(2) / w), Math.max(.15, mid(3) / h)] : [0, .3, 1, .6];
   };
   const resize = () => {
     w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight;
@@ -199,9 +198,9 @@ export function createScene(canvas, { reduced = false } = {}) {
 
       /* camera */
       const r = T < 5 ? -1 : T < 6 ? mix(-.9, 0, T - 5) : clamp(T - 6) * 4, p = T < 7 ? -1 : T < 8 ? mix(-.95, 0, T - 7) : clamp(T - 8) * 6;
-      let v = T <= 5 ? track(T, VIEW) : null;
+      let v = T <= 5 ? track(T, VIEW) : null; if (snug && T < 1) { v = v.slice(); v[5] *= mix(.60, 1, ss(.25, 1, T)); }
       if (T > 5 && T < 7) { const a = VIEW[VIEW.length - 1][1], b = track(Math.max(r, 0), RV), k = ss(5, 5.95, T); v = T < 6 ? a.map((x, i) => mix(x, b[i], k)) : b; }
-      if (T >= 7) { const b = track(p, PV).slice(); if (stage[2] === 1) b[5] *= mix(1.2, 1, ss(.6, 1, p)); const a = RV[RV.length - 1][1], k = ss(7, 7.95, T); v = T < 8 ? a.map((x, i) => mix(x, b[i], k)) : b; }
+      if (T >= 7) { const b = track(p, PV).slice(); if (tall) b[5] *= mix(1.2, 1, ss(.6, 1, p)); const a = RV[RV.length - 1][1], k = ss(7, 7.95, T); v = T < 8 ? a.map((x, i) => mix(x, b[i], k)) : b; }
 
       /* TV */
       const inProc = T > 6.4, x = clamp(T - 2), segR = (x - .13) / .125, seg = clamp(segR, 0, 6), ex = ss(-.85, -.2, segR) * (1 - ss(4.85, 5.4, segR));
@@ -211,7 +210,7 @@ export function createScene(canvas, { reduced = false } = {}) {
       const k = sz / 55; G.scale.setScalar(k);
       const lift = p > 0 ? track(p, [[1.6, 0], [1.98, 2.42], [2.08, 2.42], [2.46, .0]]) : 0;
       const float = inProc ? 0 : ex * .12; G.position.y = lift + float;
-      G.rotation.y = inProc ? track(p, [[.6, 0], [1.05, -.42], [1.6, .34], [1.92, 0]]) : track(T, [[0, -.44], [1, -.62], [2, -.80], [2.14, -.86], [2.21, -.52], [2.32, -.42], [2.5, -.30], [2.62, -.34], [2.72, -.26], [2.82, -.40], [2.88, -.44], [3, -.55], [3.7, 0]]);
+      G.rotation.y = inProc ? track(p, [[.6, 0], [1.05, -.42], [1.6, .34], [1.92, 0]]) : track(T, [[0, 0], [.25, 0], [1, -.42], [2, -.80], [2.14, -.86], [2.21, -.52], [2.32, -.42], [2.5, -.30], [2.62, -.34], [2.72, -.26], [2.82, -.40], [2.88, -.44], [3, -.55], [3.7, 0]]);
       if (T > 2 && T < 3) { v = track(segR, EX); V.set(v[0], v[1] + TVY, v[2]).applyAxisAngle(THREE.Object3D.DEFAULT_UP, G.rotation.y); v = [V.x + G.position.x, V.y + G.position.y, V.z, ...v.slice(3)]; v[3] += track(segR, [[-.35, 0], [.55, -.12], [6.1, -.12], [7, 0]]); }
       aim(v);
       const foc = PARTS.map((_, i) => ss(i - .08, i + .3, segR) * (1 - ss(i + .85, i + 1.15, segR)));
@@ -230,7 +229,7 @@ export function createScene(canvas, { reduced = false } = {}) {
       const gk = ss(3.55, 3.95, T) * (1 - ss(4.98, 5.25, T)); ghosts.forEach((g, i) => { g.visible = gk > .01; g.userData.m.opacity = gk * (SIZES[i] > sz + .2 ? .30 : 0); });
 
       /* tablet */
-      const fam = p > -.62, q = r; const tb = tablet.group; tb.visible = T > 5 && (q < 1.7 || fam);
+      const open = T < 1.95, fam = p > -.62 || open, q = r; const tb = tablet.group; tb.visible = T > 5 && (q < 1.7 || fam);
       if (!fam) { const a = clamp((q + .55) / 1.05); tb.position.set(TAB, 1.12 + Math.sin(t * .9) * .025, 0); tb.scale.setScalar(1); tb.rotation.set(mix(.55, -.06, ss(0, 1, a)), mix(-3.0, -.42, ss(0, 1, a)) + ss(.6, 1.1, q) * .5, mix(-.75, .06, ss(0, 1, a))); tablet.scr.color.setScalar(ss(.02, .30, q)); }
       /* watch */
       const wt = watch.group; wt.visible = T > 5.4 && ((q > .3 && q < 2.6) || fam);
@@ -248,10 +247,11 @@ export function createScene(canvas, { reduced = false } = {}) {
       bin.group.visible = pur.group.visible = q > 2.2 && T < 7.8; bin.group.position.set(VAC + 1.9, 0, -2.75); pur.group.position.set(VAC - .3, 0, -2.85); pur.group.scale.setScalar(.92); bin.group.scale.setScalar(.92); bin.lid.rotation.x = -1.25 * ss(3.45, 3.62, q) * (1 - ss(3.86, 3.98, q));
 
       /* the family photo that opens "how it works" */
-      if (fam) { const out = ss(.62, 1.05, p), so = out * out; const on = p < 1.1; for (const o of [tablet, watch, audio, vac]) o.group.visible = on;
-        tb.position.set(FAM + 2.55 + so * 6, .52, 1.0); tb.scale.setScalar(.62); tb.rotation.set(-.2, -.35, 0); tablet.scr.color.setScalar(1);
-        wt.position.set(FAM + 1.35 + so * 7, .50, 1.75); wt.scale.setScalar(.46); wt.rotation.set(-.12, -.25, 0); watch.scr.opacity = 1;
-        au.position.set(FAM - 2.15 - so * 7, 0, .95); au.scale.setScalar(.62); va.position.set(FAM - .1 - so * 8, 0, 2.0); va.scale.setScalar(.5); va.rotation.y = .6; }
+      if (fam) { const FAMX = open ? TX : FAM, near = open && snug ? .62 : open ? 1.12 : 1, out = open ? ss(.22, .95, T) : ss(.62, 1.05, p), so = out * out; const on = open ? T < .97 : p < 1.1; for (const o of [tablet, watch, audio, vac]) o.group.visible = on;
+        tb.position.set(FAMX + 2.55 * near + so * 7, .52, 1.0); tb.scale.setScalar(.62); tb.rotation.set(-.2, -.35, 0); tablet.scr.color.setScalar(1);
+        wt.position.set(FAMX + 1.42 * near + so * 7, .50, 1.75); wt.scale.setScalar(.46); wt.rotation.set(-.12, -.25, 0); watch.scr.opacity = 1;
+        au.position.set(FAMX - 2.15 * near - so * 7, 0, .95); au.scale.setScalar(.62); va.position.set(FAMX - .1 - so * 8, 0, 2.0); va.scale.setScalar(.5); va.rotation.y = .6; 
+        if (open) { bin.group.visible = pur.group.visible = on && !snug; pur.group.position.set(TX - 4.15 - so * 5, 0, -.1); bin.group.position.set(TX + 4.2 + so * 5, 0, -.1); bin.lid.rotation.x = 0; } }
 
       /* cartons */
       const box = carton.group, cin = ss(1.55, 1.98, p); box.visible = p > 1.5 && p < 3.02; box.position.set(FAM + (1 - cin) * 9, 0, 0); carton.set(1 - ss(2.52, 2.86, p));

@@ -31,13 +31,17 @@ let lang = 'en';
 const t = (k, v = {}) => { let s = T[lang][k] ?? T.en[k] ?? k; if (k in COUNT) s = s.replace('{n}', COUNT[k]); for (const [a, b] of Object.entries(v)) s = s.replace(`{${a}}`, b); return s; };
 
 $$('[data-steps]').forEach(ul => { const k = ul.dataset.steps; for (let i = 0; i < +ul.dataset.n; i++) ul.append(el('li', {}, el('button', { type: 'button' }, el('i', { 'aria-hidden': 'true' }), el('span', { 'data-t': `${k}.${i}.h` })), el('div', {}, el('p', { 'data-t': `${k}.${i}.p` })))); });
-['tablet', 'wear', 'speaker', 'home'].forEach((c, i) => $('#rangeStack').append(el('div', {}, el('h2', { 'data-t': `range.${i}.h` }), el('p', { 'data-t': `range.${i}.p` }), el('a', { className: 'link', href: '#catalogue', 'data-cat': c, 'data-t': `range.${i}.a` }))));
+['tablet', 'wear', 'speaker', 'home'].forEach((c, i) => $('#rangeStack').children[i].lastChild.append(el('a', { className: 'link', href: '#catalogue', 'data-cat': c, 'data-t': `range.${i}.a` })));
+$('#ruler').append(...SIZES.map((s, i) => { const b = el('button', { type: 'button' }, el('span')); b.onclick = () => goTo(2, .045 + (i + .5) / 13 * .84); return el('li', {}, b); }));
+/* products menu: one picture per kind of product */
+$('#megaL').append(...[['tv', 108], ['tablet', 133], ['wear', 92], ['speaker', 104], ['home', 98]].map(([c, id]) => el('li', {}, el('a', { href: '#catalogue', 'data-cat': c }, el('img', photo(id, shots(DATA.find(p => p.id === id))[0], '200px')), el('span', { 'data-t': 'cat.' + (c === 'tv' ? 'tvs' : c) }), el('small', { textContent: N(c) })))));
 
 function setLang(l) {
   lang = l; document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; document.title = t('title'); $('meta[name=description]').content = t('desc');
   $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); $$('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); });
   $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l)); $('#shX').setAttribute('aria-label', t('close')); $('#status').textContent = '';
   $$('[data-a]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.a)); e.title = t(e.dataset.a); }); $$('[data-al]').forEach(e => e.setAttribute('aria-label', t(e.dataset.al)));
+  [...$('#ruler').children].forEach((li, i) => { const s = l === 'de' ? String(SIZES[i]).replace('.', ',') : SIZES[i]; li.firstChild.firstChild.textContent = s; li.firstChild.setAttribute('aria-label', s + '"'); });
   sorts(); faqs(); chips(); list(); basket(); dock(); lastSize = 0; holdLabel(); show.last = -1; more?.text(); page?.build(); world?.text(); measure();
 }
 $$('[data-lang]').forEach(b => b.onclick = () => { try { localStorage.jaynicsLang = b.dataset.lang; } catch {} setLang(b.dataset.lang); });
@@ -46,12 +50,13 @@ $$('[data-lang]').forEach(b => b.onclick = () => { try { localStorage.jaynicsLan
 const CATS = ['all', 'tv', 'vidaa', 'android', 'led', 'tablet', 'watch', 'band', 'speaker', 'home'], picked = new Set();
 let cat = 'all', query = '', all = false, res = '', order = 0;
 const label = p => p.cat === 'led' || p.size ? p.name : `${p.desc}`, sub = p => p.size ? p.desc : p.name;
-function chips() { $('#chips').replaceChildren(...[...CATS, ...(cat === 'wear' ? ['wear'] : []), 'saved'].map(c => { const b = el('button', { type: 'button', textContent: t('cat.' + c), 'aria-pressed': c === cat }); if (c === 'saved') { b.classList.add('sv'); b.prepend(icon('heart')); if (fav.get().length) b.append(el('b', { textContent: fav.get().length })); } b.onclick = () => { cat = c; all = false; res = ''; chips(); list(); }; return b; }));
+function chips() { $('#chips').replaceChildren(...[...CATS, ...(cat === 'wear' ? ['wear'] : []), 'saved'].map(c => { const b = el('button', { type: 'button', textContent: t('cat.' + c), 'aria-pressed': c === cat }); if (c === 'saved') { b.classList.add('sv'); b.prepend(icon('heart')); if (fav.get().length) b.append(el('b', { textContent: fav.get().length })); } else b.append(el('small', { textContent: N(c) })); if (['vidaa', 'android', 'led'].includes(c)) b.classList.add('in'); b.onclick = () => { cat = c; all = false; res = ''; chips(); list(); }; return b; }));
   const tvs = ['tv', 'vidaa', 'android', 'led'].includes(cat); $('#res').hidden = !tvs; if (tvs) $('#res').replaceChildren(...['', 'HD', 'FHD', 'UHD'].map(r => { const b = el('button', { type: 'button', textContent: r ? RES[r] : t('cat.all'), 'aria-pressed': r === res }); b.onclick = () => { res = r; all = false; chips(); list(); }; return b; })); }
 const icon = k => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + k); s.append(u); return s; };
 const resOf = p => p.size ? p.name.match(/(UHD|FHD|HD)/)?.[1] : '';
 function sorts() { $('#sort').replaceChildren(...[0, 1, 2, 3].map(i => el('option', { value: i, textContent: t('sort.' + i), selected: i === order }))); } $('#sort').onchange = e => { order = +e.target.value; list(); };
 function matches() { const q = query.toLowerCase().replace(/["”″]|inch|zoll|吋/g, '').trim().split(/\s+/).filter(Boolean); const L = DATA.filter(p => { if (cat === 'saved' ? !fav.has(p.id) : !inCat(p, cat)) return false; if (res && resOf(p) !== res) return false; const h = `${p.name} ${p.desc} ${t('cat.' + p.cat)} ${T.en['cat.' + p.cat]}`.toLowerCase(); return q.every(w => /^\d+([.,]\d+)?$/.test(w) && p.size ? String(p.size).startsWith(w.replace(',', '.')) || (w.length > 2 && h.includes(w)) : h.includes(w)); });
+  if (cat === 'all' && !order && !q.length) { const G = ['tv', 'wear', 'speaker', 'tablet', 'home'].map(c => L.filter(p => inCat(p, c))), out = []; for (let i = 0; out.length < L.length; i++) for (const g of G) if (g[i]) out.push(g[i]); return out; } // a mix of everything first, not 39 TVs in a row
   const big = p => p.size || (p.cat === 'tablet' ? parseFloat(p.desc) || 10 : 0); return order === 3 ? L.sort((a, b) => label(a).localeCompare(label(b), 'en', { numeric: true })) : order ? L.sort((a, b) => (big(a) - big(b)) * (order === 1 ? 1 : -1) || 0) : L; }
 function addBtn(p, cls = 'add') { const b = el('button', { type: 'button', className: cls }); const paint = () => { const on = picked.has(p.id); b.textContent = t(on ? 'cat.added' : 'cat.add'); b.setAttribute('aria-pressed', on); }; paint(); b.setAttribute('aria-describedby', 'p' + p.id); b.onclick = () => { picked.has(p.id) ? picked.delete(p.id) : picked.add(p.id); paint(); basket(); }; return b; }
 /* heart and compare buttons share one look: pressed = in the list */
@@ -60,18 +65,19 @@ const markBtn = (p, k, cls) => { const b = el('button', { type: 'button', classN
 
 /* other pictures of a product: point at it to see them, move across to go through them. On touch, whatever is in the middle of the screen shows its second picture. */
 const alts = p => [...(SCENE[p.id] ? [{ get s() { return sceneUrl(p.id, 'q'); }, full: 1 }] : []), ...shots(p).slice(1, 6).map(i => ({ get s() { return src(p.id, i); } })), ...(p.r ? [{ get s() { return src(p.id, 'r'); } }] : [])];
-function lively(host, box, p) {
-  const L = alts(p); if (!L.length) return; let at = -1, ims = null; const bars = L.length > 1 ? el('span', { className: 'bars', 'aria-hidden': 'true' }, ...L.map(() => el('i'))) : null;
+function lively(host, box, p, L = alts(p)) {
+  if (!L.length) return; let at = -1, ims = null; const bars = L.length > 1 ? el('span', { className: 'bars', 'aria-hidden': 'true' }, ...L.map(() => el('i'))) : null;
   const show = i => { if (!ims) { ims = L.map(a => el('img', { alt: '', className: 'alt' + (a.full ? ' full' : '') })); box.append(...ims, ...(bars ? [bars] : [])); } if (i === at) return; at = i; const im = ims[i]; if (im && !im.src) im.src = L[i].s; box.classList.toggle('live', i >= 0); const on = () => ims.forEach((x, j) => x.classList.toggle('on', j === at)); im && !im.complete ? im.decode().then(on, on) : on(); bars && [...bars.children].forEach((b, j) => b.classList.toggle('on', j === i)); };
   host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(0); }); host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') show(-1); });
   host.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || at < 0) return; const r = box.getBoundingClientRect(); if (e.clientY < r.bottom) show(clamp(Math.floor((e.clientX - r.left) / r.width * L.length), 0, L.length - 1)); });
-  host.addEventListener('focusin', () => { if (host.matches(':focus-visible')) show(0); }); host.addEventListener('focusout', () => show(-1)); box._show = show; middle?.observe(box);
+  host.addEventListener('focusin', () => { if (host.matches(':focus-visible')) show(0); }); host.addEventListener('focusout', () => show(-1)); box._show = show; if (!box.dataset.still) middle?.observe(box);
 }
 const middle = matchMedia('(hover:none)').matches && !reduced ? new IntersectionObserver(es => es.forEach(e => { clearTimeout(e.target._t); if (e.isIntersecting) e.target._t = setTimeout(() => e.target._show(0), 260); else e.target._show(-1); }), { rootMargin: '-46% 0px -46% 0px' }) : null;
 
 function list() {
   middle?.disconnect(); const m = matches(), show = all || m.length <= 24 ? m : m.slice(0, 20);
-  $('#grid').replaceChildren(...show.map(p => { const lit = el('span', { className: p.g ? 'lit' : 'lit sign' }, el('img', photo(p.id, shots(p)[0], '(max-width:560px) 46vw, (max-width:1080px) 31vw, 340px'))), b = el('button', { type: 'button', className: 'tile' }, lit, el('strong', { textContent: label(p), id: 'p' + p.id })); b.onclick = () => sheet(p); lively(b, lit, p); return el('li', {}, b, markBtn(p, 'fav', 'heart'), el('p', { textContent: sub(p) }), el('div', { className: 'acts' }, addBtn(p), markBtn(p, 'cmp', 'cm'))); }));
+  const big = new Set(order || query || cat === 'saved' || res ? [] : (cat === 'all' ? ['vidaa', 'watch', 'speaker', 'tablet', 'home'] : ['vidaa', 'tablet', 'watch', 'band', 'speaker', 'home']).map(c => show.find(p => p.cat === c && SCENE[p.id])?.id));
+  $('#grid').replaceChildren(...show.map(p => { const xl = big.has(p.id), lit = xl ? el('span', { className: 'lit', 'data-still': 1 }, el('img', { src: sceneUrl(p.id, 't'), alt: '', loading: 'lazy' })) : el('span', { className: p.g ? 'lit' : 'lit sign' }, el('img', photo(p.id, shots(p)[0], '(max-width:560px) 46vw, (max-width:1080px) 31vw, 340px'))), b = el('button', { type: 'button', className: 'tile' }, lit, el('strong', { textContent: label(p), id: 'p' + p.id })); b.onclick = () => sheet(p); lively(b, lit, p, xl ? [{ s: src(p.id, shots(p)[0]) }, ...alts(p).slice(1)] : undefined); return el('li', { className: xl ? 'xl' : '' }, b, markBtn(p, 'fav', 'heart'), el('p', { textContent: sub(p) }), el('div', { className: 'acts' }, addBtn(p), markBtn(p, 'cmp', 'cm'))); }));
   $('#count').textContent = m.length === 1 ? t('cat.count1') : t('cat.count', { n: m.length }); $('#none').hidden = m.length > 0; $('#none span').textContent = cat === 'saved' && !fav.get().length ? t('cat.nosaved') : t('cat.none', { q: query || t('cat.' + cat) }); $('#none a').hidden = cat === 'saved' && !fav.get().length;
   $('#more').hidden = show.length === m.length; $('#more').textContent = t('cat.more', { n: m.length }); recent();
 }
@@ -154,7 +160,7 @@ new IntersectionObserver(([e]) => { show.seen = e.isIntersecting; }, { rootMargi
 
 /* two rows of products that never stop, in opposite directions; scrolling gives them a push */
 const band = $('#drift'), RUN = 3, rows = [...band.children].map((ul, r) => {
-  const ids = [[108, 92, 100, 110, 103, 88, 86, 73, 83], [90, 104, 97, 111, 84, 81, 94, 85, 101]][r];
+  const ids = [108, 92, 104, 110, 98, 90, 85, 133, 84, 88, 83, 111, 97, 103, 86, 94, 101, 132];
   for (let n = 0; n < RUN; n++) ul.append(...ids.map(id => { const p = DATA.find(x => x.id === id), b = el('button', { type: 'button', 'aria-label': p.name, tabIndex: n ? -1 : 0 }, el('img', photo(id, shots(p)[0], '(max-width:800px) 160px, 300px'))); b.onclick = () => sheet(p); lively(b, b, p); return el('li', n ? { 'aria-hidden': 'true' } : {}, b); }));
   return { ul, x: 0 };
 });
@@ -165,7 +171,7 @@ band.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible'))
 function drift(dt) {
   const dy = scrollY - lastY; lastY = scrollY; if (reduced) return; const r = band.getBoundingClientRect(); if (r.bottom < -100 || r.top > innerHeight + 100) return;
   push += (clamp(dy, -60, 60) * 14 - push) * (1 - Math.exp(-dt * 6));
-  rows.forEach((o, i) => { const len = o.ul.scrollWidth / RUN; o.x += (i ? -1 : 1) * ((bandHeld ? 0 : 42) + Math.abs(push)) * dt; o.x = ((o.x % len) + len) % len; o.ul.style.transform = `translate3d(${(-o.x).toFixed(1)}px,0,0)`; });
+  rows.forEach((o, i) => { const len = o.ul.scrollWidth / RUN; o.x += (i ? -1 : 1) * ((bandHeld ? 0 : 46) + Math.abs(push)) * dt; o.x = ((o.x % len) + len) % len; o.ul.style.transform = `translate3d(${(-o.x).toFixed(1)}px,0,0)`; });
 }
 let stripAt = 0; (function strips(now) { requestAnimationFrame(strips); const dt = Math.min(((now || 0) - stripAt) / 1000, .05); stripAt = now || 0; if (dt > 0 && !page?.isOpen) { sink(); drift(dt); show.step(dt); world?.step(dt); } })();
 
@@ -173,31 +179,30 @@ let stripAt = 0; (function strips(now) { requestAnimationFrame(strips); const dt
 const clock = () => { const o = { hour: '2-digit', minute: '2-digit', hour12: false }, d = new Date(); $('#tYou').textContent = d.toLocaleTimeString('en-GB', o); $('#tWe').textContent = d.toLocaleTimeString('en-GB', { ...o, timeZone: 'Asia/Taipei' }); };
 clock(); setInterval(clock, 10000); $('#yr').textContent = new Date().getFullYear();
 const menu = $('.menu'), openMenu = o => { $('#top').classList.toggle('open', o); menu.setAttribute('aria-expanded', o); menu.textContent = t(o ? 'close' : 'menu'); };
-menu.onclick = () => openMenu(menu.getAttribute('aria-expanded') !== 'true'); $('#nav').onclick = e => { if (e.target.closest('a')) openMenu(false); }; addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false); });
+menu.onclick = () => openMenu(menu.getAttribute('aria-expanded') !== 'true'); const prodB = $('#prodB'), mega = o => { $('#top').classList.toggle('prod', o); prodB.setAttribute('aria-expanded', o); }; let megaT = 0; prodB.onclick = () => mega(prodB.getAttribute('aria-expanded') !== 'true');
+$('#nav').onclick = e => { if (e.target.closest('a')) { openMenu(false); mega(false); } }; addEventListener('keydown', e => { if (e.key === 'Escape') { openMenu(false); mega(false); } }); document.addEventListener('click', e => { if (!e.target.closest('#nav')) mega(false); }); addEventListener('scroll', () => { if ($('#top').classList.contains('prod')) mega(false); }, { passive: true });
 
 /* ---------- scroll → timeline ---------- */
 const secs = ['hero', 'parts', 'sizes', 'range', 'process'].map(i => $('#' + i)); let marks = [], vh = 1;
-// how much of the screen each section's text needs, with its longest step open; the 3D scene and the white backing use what is left
+// each section says with an empty box where its products may stand
 function room(p) {
-  const c = p.querySelector('.copy'), st = c.querySelector('.steps'); let top = c.offsetTop;
-  if (st) { const li = [...st.children], open = li.reduce((s, l) => s + l.querySelector('button').offsetHeight, 0) + Math.max(...li.map(l => l.querySelector('p').scrollHeight)); top -= Math.max(0, Math.max(open, parseFloat(getComputedStyle(st).minHeight) || 0) - st.offsetHeight); }
-  const end = c.offsetLeft + c.offsetWidth; p.style.setProperty('--ct', top + 'px'); p.style.setProperty('--cr', end + 'px'); return [top, end];
+  const b = p.querySelector('.stagebox'); return [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight];
 }
 function measure() { vh = innerHeight; const r = $$('.scene .pin').map(room); scene?.fit(r); marks = secs.map(s => { const a = s.offsetTop; return [a, Math.max(a + 1, a + s.offsetHeight - $('.pin').offsetHeight)]; }); }
 function timeline(y) { for (let i = 0; i < marks.length; i++) { const [a, b] = marks[i], nx = marks[i + 1]?.[0] ?? b + vh; if (y < a) return 0; if (y <= b) return 2 * i + (y - a) / (b - a); if (y < nx) return 2 * i + 1 + (y - b) / (nx - b); } return 10; }
 const goTo = (i, f) => { const [a, b] = marks[i]; scrollTo({ top: a + (b - a) * f }); };
 $$('#parts .steps button').forEach((b, i) => b.onclick = () => goTo(1, .13 + (i + .55) * .125)); $$('#process .steps button').forEach((b, i) => b.onclick = () => goTo(4, (i + .5) / 6));
 
-const pl = $$('#parts .steps li'), ql = $$('#process .steps li'), rl = [...$('#rangeStack').children]; let last = {}, lastSize = 0;
+const pl = $$('#parts .steps li'), ql = $$('#process .steps li'), rl = [...$('#rangeStack').children], szl = [...$('#ruler').children]; rl.forEach((l, i) => { l.querySelector('button').onclick = () => goTo(3, (i + .5) / 4); }); let last = {}, lastSize = 0;
 const only = (k, list, i) => { if (last[k] === i) return; last[k] = i; list.forEach((e, j) => { e.classList.toggle('on', j === i); const b = e.querySelector('button'); if (b) j === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }); };
 const RES = { HD: 'HD', FHD: 'Full HD', UHD: '4K UHD' };
-const pins = $$('.scene .pin');
+const pins = $$('.scene .pin'); pins.forEach((p, i) => p.addEventListener('focusin', e => { if (p.classList.contains('off') && e.target.matches(':focus-visible')) goTo(i, i ? .3 : 0); }));
 function paint(T, info) {
-  pins.forEach((p, i) => p.style.setProperty('--out', clamp(1 - (T - 2 * i - 1) / .13).toFixed(3))); // on phones the text clears the stage before the next shot
+  pins.forEach((p, i) => { const o = (i ? clamp((T - 2 * i + .3) / .25) : 1) * clamp(1 - (T - 2 * i - 1.02) / .22); p.style.opacity = o.toFixed(3); p.classList.toggle('off', o < .5); }); // the text stays where it is and gives way to the next one
   only('parts', pl, T < 2.13 ? -1 : clamp(Math.floor(info.seg), 0, 5)); only('range', rl, T < 5.7 ? -1 : clamp(Math.floor((clamp(T - 6)) * 4 + .02), 0, 3)); only('proc', ql, T < 7.9 ? -1 : clamp(Math.floor(clamp(T - 8) * 6 + .02), 0, 5));
-  $('.hint').classList.toggle('off', T > .3);
+  if (T > 7.9) for (let i = 0; i < 6; i++) ql[i].style.setProperty('--f', clamp((T - 8) * 6 - i).toFixed(3)); if (T > 1.9 && T < 3.3) for (let i = 0; i < 6; i++) pl[i].style.setProperty('--f', clamp(info.seg - i).toFixed(3));
   if (T > 3 && T < 6) { const s = SIZES.reduce((a, b) => Math.abs(b - info.sz) < Math.abs(a - info.sz) ? b : a); const i = $('#inch'); i.style.setProperty('--k', clamp((info.sz - 18.5) / 63.5).toFixed(3));
-    if (s !== lastSize) { lastSize = s; i.textContent = (lang === 'de' ? String(s).replace('.', ',') : s) + '"'; const m = DATA.filter(p => p.size === s), res = [...new Set(m.map(p => RES[p.name.match(/(UHD|FHD|HD)/)[1]]))].sort(), c = ['led', 'android', 'vidaa'].filter(c => m.some(p => p.cat === c)).map(c => tcat(c)); $('#as').textContent = `${res.join(lang === 'zh' ? '、' : ', ')}. ${t('sizes.as')} ${c.join(lang === 'zh' ? '、' : ', ')}${lang === 'zh' ? '。' : '.'}`.replace(/\. (?=可選)/, '，'); } }
+    if (s !== lastSize) { lastSize = s; szl.forEach((l, j) => l.classList.toggle('on', SIZES[j] === s)); i.textContent = (lang === 'de' ? String(s).replace('.', ',') : s) + '"'; const m = DATA.filter(p => p.size === s), res = [...new Set(m.map(p => RES[p.name.match(/(UHD|FHD|HD)/)[1]]))].sort(), c = ['led', 'android', 'vidaa'].filter(c => m.some(p => p.cat === c)).map(c => tcat(c)); $('#as').textContent = `${res.join(lang === 'zh' ? '、' : ', ')}. ${t('sizes.as')} ${c.join(lang === 'zh' ? '、' : ', ')}${lang === 'zh' ? '。' : '.'}`.replace(/\. (?=可選)/, '，'); } }
 }
 const tcat = c => t('cat.' + c);
 
@@ -219,7 +224,7 @@ function loop(now) {
   if (goal >= 9.98 && cur > 9.95) { cur = goal; return; } // canvas is covered: stop drawing
   cur = cur === null || reduced || Math.abs(goal - cur) > 1.6 ? goal : cur + (goal - cur) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - cur) < 1e-4) cur = goal;
   rest = Math.abs(goal - cur) > 2e-4 ? 0 : rest + raw; scene.motion(rest < .15); watchPace(raw, rest === 0);
-  paint(cur, scene.frame(cur, dt)); canvas.style.opacity = 1 - clamp((cur - 9.1) / .7);
+  paint(cur, scene.frame(cur, dt)); canvas.style.opacity = 1 - clamp((cur - 9) / .24);
 
 }
 addEventListener('resize', measure);
@@ -228,5 +233,5 @@ page = productPage({ more, $, el, t, spec, DATA, src, large, shots, photo, label
 world = places({ $, el, t, DATA, SCENE, ORDER, sceneUrl, label, reduced, open: sheet });
 let first = 'en'; try { first = localStorage.jaynicsLang || first; } catch {} const asked = new URLSearchParams(location.search).get('lang'); if (T[asked]) first = asked; else if (!T[first]) first = 'en';
 setLang(first); page.route();
-if (scene) { const f = document.fonts, go = () => scene.setBrand($('#brand').value.trim(), false); Promise.race([Promise.all([f.load('700 40px "Hanken Grotesk"')]), new Promise(r => setTimeout(r, 1500))]).then(() => { go(); measure(); setTimeout(() => scene.powerOn(), 250); requestAnimationFrame(loop); }); window.__jaynics = { scene, timeline, set: v => { cur = v; } }; } (window.__jaynics ??= {}).page = page; window.__jaynics.world = world; window.__jaynics.more = more; window.__jaynics.show = show;
+if (scene) { const f = document.fonts, go = () => scene.setBrand($('#brand').value.trim(), false); Promise.race([Promise.all([f.load('700 40px "Archivo"')]), new Promise(r => setTimeout(r, 1500))]).then(() => { go(); measure(); setTimeout(() => scene.powerOn(), 250); requestAnimationFrame(loop); }); window.__jaynics = { scene, timeline, set: v => { cur = v; } }; } (window.__jaynics ??= {}).page = page; window.__jaynics.world = world; window.__jaynics.more = more; window.__jaynics.show = show;
 addEventListener('load', measure);

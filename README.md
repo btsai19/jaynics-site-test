@@ -22,4 +22,5 @@ GitHub Pages updates it a minute or two after every push to `main`. The front pa
 - **Examples to replace before going live:** the minimum orders and weeks (`PLAN` in `src/extras.js`) and the customer quotes (`re.*` in `src/i18n.js`). The newsletter and the sample form only show a thank-you message, and the chat gives ready-made answers.
 - `node catalogue.mjs` writes `site/jaynics-catalogue.pdf` from the same data and pictures (needs Playwright). Run it again after changing products.
 - `src/logo.svg` is a clean redraw of the logo from jaynics.com. Replace it with the original artwork if you have it.
+- Fonts: Archivo (licence in `site/fonts/archivo-OFL.txt`) and Noto Sans TC, cut down to the Chinese characters the page uses. New Chinese text with new characters needs a new cut.
 - The 3D products in the opening scroll are styled models. The ones on the product pages follow each product's real size and photos, but small details can differ from the real thing.

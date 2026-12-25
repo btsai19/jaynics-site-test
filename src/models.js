@@ -31,7 +31,7 @@ export function canvasTex(w, h, draw) {
   t.redraw = (...a) => { g.clearRect(0, 0, w, h); draw(g, w, h, ...a); t.needsUpdate = true; };
   t.redraw(); return t;
 }
-const FONT = '"Hanken Grotesk","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+const FONT = '"Archivo","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
 export function fitText(g, text, x, y, maxW, size, { weight = 750, align = 'center', stretch = 'expanded' } = {}) {
   g.textAlign = align; g.textBaseline = 'middle';
   if ('fontStretch' in g) g.fontStretch = stretch;
