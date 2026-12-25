@@ -1,5 +1,11 @@
 # Jaynics website (redesign draft)
 
+## [Open the website preview](https://claude.ai/artifact/FHehKfohHbdUL1VTzeR3TF)
+
+The preview is private: sign in to the Claude account that owns it, or ask the owner to share it from the page's Share menu.
+
+## What is in here
+
 - `site/` is the finished website: upload the whole folder to any web host. No database or server code needed.
 - `src/` is the source. Text in all three languages: `src/i18n.js`. Products: `src/products.json`.
 - After a change: `npm install`, then `npm run build`.
