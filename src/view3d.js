@@ -31,7 +31,7 @@ function shadow(r, scene) {
 export function createViewer(canvas, { reduced = false } = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.NeutralToneMapping; r.setClearColor(0xffffff, 0);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 1000), key = new THREE.DirectionalLight(0xffffff, 1.6); scene.environment = studio(r); key.position.set(-3, 7, 6); scene.add(key); const cast = shadow(r, scene);
-  let tall = false, M = null, box = new THREE.Box3(), C = new THREE.Vector3(), S = new THREE.Vector3(), poses = [], W = 1, H = 1, reg = { x: 0, y: 0, w: 1, h: 1 }, regTo = null, ratio = 1, slow = 0, frames = 0;
+  let tall = false, still = false, M = null, box = new THREE.Box3(), C = new THREE.Vector3(), S = new THREE.Vector3(), poses = [], W = 1, H = 1, reg = { x: 0, y: 0, w: 1, h: 1 }, regTo = null, ratio = 1, slow = 0, frames = 0;
   const v = new THREE.Vector3(), tgt = new THREE.Vector3(), now = { yaw: 0, pitch: .2, zoom: 1, t: new THREE.Vector3() };
   const hand = { yaw: 0, pitch: 0, zoom: 1, vy: 0, vp: 0, on: false, idle: 9, at: 0, used: false }; let step = 0, stepNow = 0, free = false, intro = 1, zoomTo = 1;
   const wrap = a => a - round(a / (2 * PI)) * 2 * PI;
@@ -52,8 +52,8 @@ export function createViewer(canvas, { reduced = false } = {}) {
   function frame(dt, f) {
     if (!M) return; if (!free) step = f; if (abs(step - hand.at) > .16 && !hand.on && !free) { const k = exp(-dt * 5); hand.yaw = wrap(hand.yaw) * k; hand.pitch *= k; zoomTo = mix(zoomTo, 1, 1 - k); hand.vy = 0; if (abs(hand.yaw) < .01) hand.at = step; }
     stepNow += (step - stepNow) * (reduced ? 1 : 1 - exp(-dt * 6)); const P = pose(free ? 0 : stepNow);
-    hand.idle += dt; if (!hand.on) { hand.yaw += hand.vy * dt; hand.vy *= exp(-dt * 3.2); hand.pitch += hand.vp * dt; hand.vp *= exp(-dt * 5); if (!reduced && step < .12 && hand.idle > (hand.used ? 5 : .4)) { hand.yaw += dt * .32 * clamp((hand.idle - (hand.used ? 5 : .4)) / 1.2); hand.at = step; } }
-    hand.zoom += (zoomTo - hand.zoom) * (1 - exp(-dt * 9)); intro *= exp(-dt * 3.4); if (regTo) for (const k of ['x', 'y', 'w', 'h']) reg[k] += (regTo[k] - reg[k]) * (reduced ? 1 : 1 - exp(-dt * 7));
+    hand.idle += dt; if (!hand.on) { hand.yaw += hand.vy * dt; hand.vy *= exp(-dt * 3.2); hand.pitch += hand.vp * dt; hand.vp *= exp(-dt * 5); if (!reduced && !still && step < .12 && hand.idle > (hand.used ? 5 : .4)) { hand.yaw += dt * .32 * clamp((hand.idle - (hand.used ? 5 : .4)) / 1.2); hand.at = step; } }
+    hand.zoom += (zoomTo - hand.zoom) * (1 - exp(-dt * 9)); intro *= exp(-dt * 3.4); if (regTo) for (const k of ['x', 'y', 'w', 'h']) reg[k] += (regTo[k] - reg[k]) * (reduced ? 1 : 1 - exp(-dt * (still ? 26 : 7)));
     const pitch = clamp(P.pitch + hand.pitch, -.32, 1.45), yaw = P.yaw + hand.yaw - intro * 1.5, z = (tall ? 1 + (P.zoom - 1) * .28 : P.zoom) * hand.zoom * (1 - intro * .22), D = reach() / z; now.t.copy(P.t).lerp(C, clamp(1 - 1 / hand.zoom) * .0);
     cam.position.set(now.t.x + D * sin(yaw) * cos(pitch), now.t.y + D * sin(pitch), now.t.z + D * cos(yaw) * cos(pitch)); cam.lookAt(now.t); const R = S.length() / 2; cam.near = max(D - R * 1.7, D * .04); cam.far = D + R * 4; cam.setViewOffset(W, H, W / 2 - (reg.x + reg.w / 2), H / 2 - (reg.y + reg.h / 2), W, H);
     M.tick?.(dt); r.render(scene, cam);
@@ -67,7 +67,7 @@ export function createViewer(canvas, { reduced = false } = {}) {
     const k = 5.2 / min(max(reg.w, 260), 900), n = performance.now(), s = max((n - t0) / 1000, .008); t0 = n; hand.yaw -= dx * k; hand.pitch = clamp(hand.pitch + dy * k * .8, -1.4, 1.4); hand.vy = mix(hand.vy, clamp(-dx * k / s, -9, 9), .4); hand.vp = mix(hand.vp, clamp(dy * k * .8 / s, -4, 4), .3); });
   const up = e => { if (!pts.delete(e.pointerId)) return; if (!pts.size) { hand.on = false; hand.idle = 0; if (performance.now() - t0 > 90) hand.vy = hand.vp = 0; if (reduced) hand.vy = hand.vp = 0; canvas.classList.remove('held'); } }; for (const n of ['pointerup', 'pointercancel']) host.addEventListener(n, up); canvas.addEventListener('lostpointercapture', up);
   const api = { load, size, frame, spots, drop, setBrand, zoom(k) { zoomTo = clamp(zoomTo * k, .7, 3.2); hand.idle = 0; hand.used = true; hand.at = step; }, turn(a, b = 0) { hand.yaw += a; hand.pitch = clamp(hand.pitch + b, -1.4, 1.4); hand.idle = 0; hand.used = true; hand.at = step; }, reset() { hand.yaw = wrap(hand.yaw); hand.vy = 0; hand.at = -9; zoomTo = 1; },
-    set free(o) { free = o; if (!o) { hand.at = -9; zoomTo = 1; } hand.idle = 0; }, get free() { return free; }, get model() { return M; }, get zoomed() { return zoomTo; }, get state() { return { yaw: now.yaw, hand: { ...hand }, step, stepNow }; }, recast() { cast(box, M.g); },
+    set still(o) { still = o; }, set free(o) { free = o; if (!o) { hand.at = -9; zoomTo = 1; } hand.idle = 0; }, get free() { return free; }, get model() { return M; }, get zoomed() { return zoomTo; }, get state() { return { yaw: now.yaw, hand: { ...hand }, step, stepNow }; }, recast() { cast(box, M.g); },
     pace(raw) { if (slow || raw > .25) return; frames++; if (frames < 20) return; this.sum = (this.sum || 0) + raw; if (frames < 60) return; if (this.sum / 40 > .030) { slow = 1; W = 0; } frames = -400; this.sum = 0; } };
   return api;
 }

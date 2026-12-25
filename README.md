@@ -18,5 +18,8 @@ GitHub Pages updates it a minute or two after every push to `main`. The front pa
 - The scenes (watch on a volcano, speakers on the moon and so on) are pictures rendered from the same 3D models: `site/img/scene/`, wide (`-l`), tall for phones (`-t`), square (`-q`), plus small depth maps (`-lz`, `-tz`) that let the camera drift. Text and order: `SCENE` and `ORDER` in `src/app.js`, `place.*` in `src/i18n.js`.
 - Skies, rocks and ground in the scenes come from [Poly Haven](https://polyhaven.com) (CC0, free to use).
 - Saved products, the comparison and recently viewed products are kept in the visitor's own browser.
+- `src/extras.js` holds the order planner, the papers per market, customer quotes, chat, newsletter, sample request and "In your room" (camera or photo, which never leaves the device).
+- **Examples to replace before going live:** the minimum orders and weeks (`PLAN` in `src/extras.js`) and the customer quotes (`re.*` in `src/i18n.js`). The newsletter and the sample form only show a thank-you message, and the chat gives ready-made answers.
+- `node catalogue.mjs` writes `site/jaynics-catalogue.pdf` from the same data and pictures (needs Playwright). Run it again after changing products.
 - `src/logo.svg` is a clean redraw of the logo from jaynics.com. Replace it with the original artwork if you have it.
 - The 3D products in the opening scroll are styled models. The ones on the product pages follow each product's real size and photos, but small details can differ from the real thing.

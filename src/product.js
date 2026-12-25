@@ -37,7 +37,7 @@ export function productPage(ctx) {
     const add = addBtn(p, 'btn small'); add.id = 'shAdd'; $('#shAdd').replaceWith(add); add.addEventListener('click', () => ctx.refresh()); ctx.mark($('#ppFav'), 'fav', p.id); ctx.mark($('#ppCmp'), 'cmp', p.id);
     const S = shots(p), pic = i => { const im = $('#shImg'); im.src = large(p.id, S[i]); im.alt = label(p); $('#sheet .shot').classList.toggle('sign', S[i] !== 'm'); [...$('#shThumbs').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j)); };
     $('#shThumbs').replaceChildren(...(S.length > 1 ? S.map((s, i) => { const b = el('button', { type: 'button', 'aria-label': `${i + 1} / ${S.length}` }, el('img', { src: src(p.id, s), alt: '' })); b.onclick = () => pic(i); return b; }) : [])); pic(0);
-    $('#shSpecs').replaceChildren(...ctx.table(p));
+    $('#shSpecs').replaceChildren(...ctx.table(p)); const m = ctx.more.plan(p); $('#ppMoq').textContent = m ? t('pp.moq', m) : ''; $('#ppMoq').hidden = !m;
     const box = $('#ppScene'), sc = SCENE[p.id]; box.hidden = !sc; if (sc) { box.className = 'scenic ink-' + sc.ink; box.querySelector('h3').textContent = t('place.' + p.id); box.querySelector('img').src = sceneUrl(p.id, innerHeight > innerWidth ? 't' : 'l'); box.querySelector('canvas').classList.remove('on'); }
     const near = DATA.filter(x => x.id !== p.id && x.cat === p.cat).sort((a, b) => p.size ? Math.abs(a.size - p.size) - Math.abs(b.size - p.size) : 0), more = near.length < 5 ? near.concat(DATA.filter(x => x.id !== p.id && x.cat !== p.cat && ctx.group(x) === ctx.group(p)), near.length < 4 ? DATA.filter(x => SCENE[x.id] && x.id !== p.id && ctx.group(x) !== ctx.group(p)) : []) : near;
     const row = (h, L) => { const ul = el('ul', { className: 'strip' }, ...L.map(x => { const lit = el('span', { className: 'lit' }, el('img', { ...ctx.photo(x.id, shots(x)[0], '260px') })), b = el('button', { type: 'button', className: 'tile' }, lit, el('strong', { textContent: label(x) })); lively(b, lit, x); b.onclick = () => open(x); return el('li', {}, b); })), mv = d => ul.scrollBy({ left: d * ul.clientWidth * .8, behavior: reduced ? 'auto' : 'smooth' }), nav = (k, d) => { const b = el('button', { type: 'button', className: 'ico', 'aria-label': t(k) }); b.innerHTML = `<svg class="i"><use href="#i-${d < 0 ? 'prev' : 'next'}"/></svg>`; b.onclick = () => mv(d); return b; }; return [el('div', { className: 'striphead' }, el('h3', { textContent: h }), nav('pp.prev', -1), nav('pp.next', 1)), ul]; };
@@ -55,12 +55,13 @@ export function productPage(ctx) {
   }
   function shut() { if (!dlg.open) return; dlg.close(); }
   function leave() { if (turn.classList.contains('free')) return full(false); if (pushed) { pushed = false; try { history.back(); return setTimeout(shut, 120); } catch {} } try { history.replaceState(null, '', location.pathname + location.search); } catch {} shut(); }
-  dlg.addEventListener('close', () => { cancelAnimationFrame(raf); raf = 0; pushed = false; viewer?.drop(); document.title = t('title'); ctx.dock(document.body); ctx.refresh(); });
+  dlg.addEventListener('close', () => { for (const x of ['#room', '#sample']) if ($(x).open) $(x).close(); cancelAnimationFrame(raf); raf = 0; pushed = false; viewer?.drop(); document.title = t('title'); ctx.dock(document.body); ctx.refresh(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); leave(); }); $('#shX').onclick = leave;
   const route = () => { const m = location.hash.match(/^#p-(\d+)$/), q = m && DATA.find(x => x.id === +m[1]); if (q) { if (!dlg.open || p !== q) open(q, 'none'); } else if (dlg.open) { pushed = false; shut(); } }; addEventListener('popstate', route); addEventListener('hashchange', route);
   dlg.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); pushed = false; shut(); try { history.replaceState(null, '', a.getAttribute('href')); } catch {} document.querySelector(a.getAttribute('href'))?.scrollIntoView(); } });
 
   function full(o) { turn.classList.toggle('free', o); viewer && (viewer.free = o); const b = $('#zFull'); b.setAttribute('aria-pressed', o); b.setAttribute('aria-label', t(o ? 'pp.exit' : 'pp.full')); b.title = b.getAttribute('aria-label'); if (o) go(0); }
+  $('#ppRoom').onclick = () => { ctx.more.room(p, brand); }; $('#ppSample').onclick = () => ctx.more.sample(p);
   $('#zFull').onclick = () => full(!turn.classList.contains('free')); $('#zIn').onclick = () => viewer?.zoom(1.3); $('#zOut').onclick = () => viewer?.zoom(1 / 1.3);
   view.addEventListener('wheel', e => { if (e.ctrlKey || turn.classList.contains('free')) { e.preventDefault(); viewer?.zoom(Math.exp(-e.deltaY * .0022)); } }, { passive: false }); view.addEventListener('dblclick', () => viewer?.zoom(viewer.zoomed > 1.2 ? 1 / viewer.zoomed : 1.8));
   view.addEventListener('keydown', e => { const k = { ArrowLeft: [-.35, 0], ArrowRight: [.35, 0], ArrowUp: [0, .2], ArrowDown: [0, -.2] }[e.key]; if (k) { e.preventDefault(); viewer?.turn(...k); } else if (e.key === '+' || e.key === '=') viewer?.zoom(1.25); else if (e.key === '-') viewer?.zoom(.8); });
@@ -79,7 +80,7 @@ export function productPage(ctx) {
   }
 
   function loop(now) {
-    raf = requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : .016, dt = Math.min(raw, .05); last = now; const top = pp.scrollTop, on = top < turn.offsetHeight; pp.classList.toggle('past', top > pp.clientHeight * .4);
+    raf = requestAnimationFrame(loop); if (ctx.more.roomOpen) { last = 0; return; } const raw = last ? (now - last) / 1000 : .016, dt = Math.min(raw, .05); last = now; const top = pp.scrollTop, on = top < turn.offsetHeight; pp.classList.toggle('past', top > pp.clientHeight * .4);
     if (on) {
       const f = tour(), i = Math.round(f); if (i !== at) { at = i; steps.forEach((s, j) => s.classList.toggle('on', j === i)); copy.classList.toggle('deep', i > 0); }
       if (viewer?.model) { viewer.size(view.clientWidth, view.clientHeight, region()); viewer.frame(dt, f); viewer.pace(raw); const P = viewer.spots(), free = turn.classList.contains('free'); [...dots.children].forEach((b, j) => { const s = P[j]; if (!s) return; b.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; b.classList.toggle('on', s.on && !free && (i === 0 ? view.classList.contains('on') : j === i - 1)); b.classList.toggle('sel', j === i - 1); }); }
