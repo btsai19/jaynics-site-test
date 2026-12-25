@@ -50,23 +50,25 @@ export function createScene(canvas, { reduced = false } = {}) {
   floor.rotation.x = -Math.PI / 2; floor.position.set(22, 0, 0); scene.add(floor);
 
   /* ---------- pictures that carry the visitor's brand ---------- */
-  let brand = 'Your brand';
-  const mask = B.canvasTex(small ? 1280 : 2048, small ? 720 : 1152, (g, w, h, name = '') => { g.fillStyle = '#fff'; B.fitText(g, name, w / 2, h * .5, w * .78, h * .24, { weight: 700, stretch: 'ultra-expanded' }); });
-  const badge = B.canvasTex(1024, 96, (g, w, h, name = '') => { g.fillStyle = '#d9dbe4'; B.fitText(g, name, w / 2, h * .54, w * .94, 74, { weight: 700, stretch: 'expanded' }); });
+  let brand = ''; // empty: the Jaynics logo
+  const mask = B.canvasTex(small ? 1600 : 2560, small ? 900 : 1440, (g, w, h, name = '') => { B.brandText(g, name, w / 2, h * .42, w * (name ? .78 : .62), h * .24, { weight: 700, stretch: 'ultra-expanded' }); });
+  const badge = B.canvasTex(1024, 96, (g, w, h, name = '') => { B.brandText(g, name, w / 2, h * .54, w * .94, name ? 74 : 60, { dark: '#f1f1f4', red: '#ff2433', weight: 700, stretch: 'expanded' }); });
   const tabT = B.canvasTex(1280, 800, (g, w, h, name = '') => {
-    let l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, '#0b0b0c'); l.addColorStop(.5, '#3a0307'); l.addColorStop(1, '#d00012'); g.fillStyle = l; g.fillRect(0, 0, w, h);
-    g.lineWidth = 2; for (let i = 0; i < 34; i++) { g.strokeStyle = `hsla(${352 + i * .5},95%,${58 + i * .6}%,.30)`; g.beginPath(); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .52 + Math.sin(x * .0042 + i * .12) * 150 + (i - 17) * (4 + x * .012)); g.stroke(); }
-    g.fillStyle = '#fff'; B.fitText(g, '10:09', 70, 74, 300, 44, { weight: 600, align: 'left', stretch: 'normal' }); g.fillRect(w - 128, 60, 54, 26); g.fillRect(w - 72, 67, 5, 12);
-    B.fitText(g, name, w / 2, h * .46, w * .76, 150, { weight: 700, stretch: 'ultra-expanded' });
-    ['#ffffff', '#e60012', '#2b2b2f', '#ffffff', '#e60012', '#2b2b2f'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.roundRect(w / 2 - 402 + i * 138, h - 168, 108, 108, 28); g.fill(); g.fillStyle = i % 3 === 0 ? '#111' : '#fff'; g.beginPath(); if (i % 3 === 0) g.arc(w / 2 - 348 + i * 138, h - 114, 26, 0, 7); else if (i % 3 === 1) g.roundRect(w / 2 - 372 + i * 138, h - 138, 48, 48, 9); else { g.moveTo(w / 2 - 366 + i * 138, h - 142); g.lineTo(w / 2 - 320 + i * 138, h - 114); g.lineTo(w / 2 - 366 + i * 138, h - 86); } g.fill(); });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { const f = i / 25, y = x => h * (.70 + .07 * Math.sin(x * .0026 + i * .10) + (f - .5) * (-.10 - .62 * Math.pow(x / w, 2.6))); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, y(x)); g.lineTo(w, h); g.fillStyle = `rgba(${200 + 50 * f},${20 * f},${18 + 22 * f},.085)`; g.fill(); g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, y(x)); g.lineWidth = 2; g.strokeStyle = `rgba(${200 + 40 * f},0,20,.4)`; g.stroke(); }
+    g.fillStyle = '#0b0b0c'; B.fitText(g, '10:09', 74, 150, 460, 190, { weight: 600, align: 'left', stretch: 'normal' });
+    B.brandText(g, name, w - (name ? 350 : 300), 152, name ? 560 : 440, name ? 110 : 120, { weight: 700 });
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.roundRect(w / 2 - 440, h - 196, 880, 164, 50); g.fill();
+    ['#0b0b0c', '#e60012', '#ffffff', '#0b0b0c', '#e60012', '#ffffff'].forEach((c, i) => { const x = w / 2 - 402 + i * 139, y = h - 168, on = c === '#ffffff' ? '#e60012' : '#fff'; g.fillStyle = c; g.beginPath(); g.roundRect(x, y, 108, 108, 30); g.fill(); g.fillStyle = on; g.beginPath(); if (i % 3 === 0) g.arc(x + 54, y + 54, 22, 0, 7); else if (i % 3 === 1) { g.moveTo(x + 42, y + 32); g.lineTo(x + 76, y + 54); g.lineTo(x + 42, y + 76); } else g.roundRect(x + 32, y + 32, 44, 44, 10); g.fill(); });
   });
-  const watchT = B.canvasTex(640, 640, (g, w, h, name = '') => {
-    const c = w / 2; g.lineCap = 'round'; g.lineWidth = 26;
-    [['#e60012', .78, 292], ['#ffffff', .58, 256], ['#8b8b93', .86, 220]].forEach(([k, v, r]) => { g.strokeStyle = k + '33'; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); g.strokeStyle = k; g.beginPath(); g.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + v * Math.PI * 2); g.stroke(); });
-    g.fillStyle = '#fff'; B.fitText(g, '10:09', c, c - 20, 340, 150, { weight: 700, stretch: 'normal' }); g.fillStyle = '#ff3b46'; B.fitText(g, name, c, c + 86, 290, 44, { weight: 650 });
+  const watchT = B.canvasTex(1024, 1024, (g, w, h, name = '') => {
+    const c = 320; g.save(); g.scale(w / 640, h / 640); g.fillStyle = '#060607'; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill(); g.lineCap = 'round'; g.lineWidth = 22;
+    [['#ff1a2c', .78, 294], ['#ffffff', .58, 263], ['#85858d', .86, 232]].forEach(([k, v, r]) => { g.strokeStyle = k + '33'; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); g.strokeStyle = k; g.beginPath(); g.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + v * Math.PI * 2); g.stroke(); });
+    g.fillStyle = '#fff'; B.fitText(g, '10:09', c, c - 34, 340, 150, { weight: 600, stretch: 'normal' }); B.brandText(g, name, c, c + 84, name ? 290 : 240, name ? 46 : 60, { dark: name ? '#ff3b46' : '#fff', red: '#ff2433', weight: 650 }); g.restore();
   });
   const ledT = B.canvasTex(192, 64, (g, w, h, s = 'bt') => { g.fillStyle = '#ff2a2a'; const seg = (x, m) => { const p = [[4, 0, 22, 5], [24, 4, 5, 22], [24, 30, 5, 22], [4, 51, 22, 5], [0, 30, 5, 22], [0, 4, 5, 22], [4, 25, 22, 5]]; m.split('').forEach((b, i) => { if (b === '1') g.fillRect(x + p[i][0], 4 + p[i][1], p[i][2], p[i][3]); }); }; const F = { b: '0011111', t: '0001111', 4: '0110011', 0: '1111110', ' ': '0000000' }; (' ' + s + ' ').slice(0, 4).split('').forEach((c, i) => seg(8 + i * 45, F[c] || F[' '])); });
-  const cubeT = B.canvasTex(512, 128, (g, w, h, name = '') => { g.fillStyle = '#fff'; B.fitText(g, name, w / 2, h / 2, w * .96, 96, { weight: 700 }); });
+  const cubeT = B.canvasTex(768, 192, (g, w, h, name = '') => { B.brandText(g, name, w / 2, h / 2, w * .96, name ? 140 : 112, { dark: '#fff', red: '#fff', weight: 700 }); }); // on dark and coloured shells
+  const markT = B.canvasTex(1024, 256, (g, w, h, name = '') => { B.brandText(g, name, w / 2, h / 2, w * .96, name ? 190 : 150, { weight: 700 }); }); // on light shells, in the logo's own colours
   const kraftBase = (g, w, h) => { g.fillStyle = '#b98a59'; g.fillRect(0, 0, w, h); let s = 11; for (let i = 0; i < 2600; i++) { s = (s * 16807) % 2147483647; const x = s % w, y = (s >> 9) % h; g.fillStyle = i % 2 ? 'rgba(70,40,15,.10)' : 'rgba(255,230,190,.10)'; g.fillRect(x, y, 14, 1.4); } };
   const INK = '#1c130b';
   const marks = (g, x, y, s) => { g.strokeStyle = g.fillStyle = INK; g.lineWidth = s * .05; const b = i => x + i * s * 1.25;
@@ -74,10 +76,10 @@ export function createScene(canvas, { reduced = false } = {}) {
     for (const d of [.3, .7]) { g.beginPath(); g.moveTo(b(0) + s * d, y + s * .14); g.lineTo(b(0) + s * (d + .16), y + s * .4); g.lineTo(b(0) + s * (d - .16), y + s * .4); g.fill(); g.fillRect(b(0) + s * (d - .05), y + s * .38, s * .1, s * .36); } g.fillRect(b(0) + s * .12, y + s * .8, s * .76, s * .06);
     g.beginPath(); g.moveTo(b(1) + s * .28, y + s * .14); g.lineTo(b(1) + s * .72, y + s * .14); g.quadraticCurveTo(b(1) + s * .72, y + s * .56, b(1) + s * .54, y + s * .58); g.lineTo(b(1) + s * .54, y + s * .8); g.lineTo(b(1) + s * .7, y + s * .86); g.lineTo(b(1) + s * .3, y + s * .86); g.lineTo(b(1) + s * .46, y + s * .8); g.lineTo(b(1) + s * .46, y + s * .58); g.quadraticCurveTo(b(1) + s * .28, y + s * .56, b(1) + s * .28, y + s * .14); g.fill();
     g.beginPath(); g.arc(b(2) + s * .5, y + s * .5, s * .36, Math.PI, 0); g.fill(); g.fillRect(b(2) + s * .47, y + s * .45, s * .06, s * .36); };
-  const frontT = B.canvasTex(1440, 920, (g, w, h, name = '') => { kraftBase(g, w, h); g.fillStyle = INK; B.fitText(g, name, w / 2, h * .40, w * .82, 250, { weight: 800, stretch: 'ultra-expanded' }); g.fillRect(90, h * .66, w - 180, 5); B.fitText(g, '55″  4K UHD LED TV', 90, h * .78, 720, 62, { weight: 700, align: 'left' }); g.font = '500 28px "Hanken Grotesk",sans-serif'; g.fillText('3840 x 2160   DVB-T2/C/S2   CI+', 92, h * .865); marks(g, w - 470, h * .72, 108); });
-  const sideT = B.canvasTex(256, 920, (g, w, h, name = '') => { kraftBase(g, w, h); g.fillStyle = INK; g.save(); g.translate(w * .5, h * .36); g.rotate(-Math.PI / 2); B.fitText(g, name, 0, 0, h * .56, 110, { weight: 800, stretch: 'expanded' }); g.restore(); let x = 34; let s = 5; while (x < w - 34) { s = (s * 16807) % 2147483647; const k = 2 + s % 6; g.fillRect(x, h * .74, k, 150); x += k + 2 + (s >> 5) % 5; } });
+  const frontT = B.canvasTex(1440, 920, (g, w, h, name = '') => { kraftBase(g, w, h); B.brandText(g, name, w / 2, h * .37, w * (name ? .82 : .74), 250, { dark: INK, weight: 800, stretch: 'ultra-expanded' }); g.fillStyle = INK; g.fillRect(90, h * .66, w - 180, 5); B.fitText(g, '55″  4K UHD LED TV', 90, h * .78, 720, 62, { weight: 700, align: 'left' }); g.font = '500 28px "Hanken Grotesk",sans-serif'; g.fillText('3840 x 2160   DVB-T2/C/S2   CI+', 92, h * .865); marks(g, w - 470, h * .72, 108); });
+  const sideT = B.canvasTex(256, 920, (g, w, h, name = '') => { kraftBase(g, w, h); g.fillStyle = INK; g.save(); g.translate(w * .5, h * .36); g.rotate(-Math.PI / 2); B.brandText(g, name, 0, 0, h * .56, 110, { dark: INK, weight: 800, stretch: 'expanded' }); g.restore(); g.fillStyle = INK; let x = 34; let s = 5; while (x < w - 34) { s = (s * 16807) % 2147483647; const k = 2 + s % 6; g.fillRect(x, h * .74, k, 150); x += k + 2 + (s >> 5) % 5; } });
   const topT = B.canvasTex(1440, 256, (g, w, h) => { kraftBase(g, w, h); g.fillStyle = 'rgba(224,192,146,.9)'; g.fillRect(0, h / 2 - 30, w, 60); g.fillStyle = 'rgba(60,35,12,.6)'; g.fillRect(0, h / 2 - 1.5, w, 3); });
-  const branded = [mask, badge, tabT, watchT, cubeT, frontT, sideT];
+  const branded = [mask, badge, tabT, watchT, cubeT, markT, frontT, sideT];
 
   /* ---------- the cast ---------- */
   const screen = B.screenMaterial(mask), S = screen.uniforms;
@@ -89,7 +91,7 @@ export function createScene(canvas, { reduced = false } = {}) {
 
   const ghosts = SIZES.map(s => { const k = s / 55, w = (B.W + .07) * k, h = (B.H + .07) * k, t = .011, m = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, toneMapped: false }), g = new THREE.Group(); const e = (a, b, x, y) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(a, b), m); q.position.set(x, y, 0); g.add(q); }; e(w, t, 0, 0); e(w, t, 0, h); e(t, h, -w / 2, h / 2); e(t, h, w / 2, h / 2); g.position.set(0, .3 * k, -.12); g.userData.m = m; scene.add(g); return g; });
 
-  const tablet = B.buildTablet(tabT), watch = B.buildWatch(watchT), audio = B.buildAudio(ledT, cubeT), vac = B.buildVac(), bin = B.buildBin(), pur = B.buildPurifier();
+  const tablet = B.buildTablet(tabT), watch = B.buildWatch(watchT), audio = B.buildAudio(ledT, cubeT, markT), vac = B.buildVac(markT), bin = B.buildBin(markT), pur = B.buildPurifier(cubeT);
   for (const o of [tablet, watch, audio, vac, bin, pur]) scene.add(o.group);
 
   /* soft contact shadows: what keeps things standing on a white floor */
@@ -151,23 +153,25 @@ export function createScene(canvas, { reduced = false } = {}) {
     [5.3, [FAM, 2.6, 0, -.34, .14, 13, 7.6]], [6, [FAM, 3.0, 0, -.16, .10, 17, 9.2]],
   ];
 
-  let quality = 1, w = 1, h = 1, stage = [0, 0, 1, 1];
+  let level = 0, moving = false, turn = 0, w = 1, h = 1, stage = [0, 0, 1, 1];
   /* where products may live, as x, y, w, h of the canvas: whatever the text of the current section leaves free */
   let rooms = null; // per section: [px where its text starts, px where its text ends], measured by the page
   const place = T => {
     const css = getComputedStyle(document.documentElement), px = n => parseFloat(css.getPropertyValue(n)) || 0, tall = w < h && w <= 1100; // tall: same rule as the portrait layout in style.css
     const n = rooms ? rooms.length : 0, a = Math.min(Math.floor(Math.max(T, 0) / 2), n - 1), b = Math.min(a + 1, n - 1), k = ss(2 * a + 1, 2 * a + 2, T), mix = q => rooms[a][q] + (rooms[b][q] - rooms[a][q]) * k;
     if (tall) { const y = .07 + clamp(px('--sat') / h, 0, .15); stage = [0, y, 1, n ? clamp(mix(0) / h - y - .015, .15, .50) : .50]; }
-    else if (w > 900) stage = [.36, .04, .64, .92];
+    else if (w > 900) { const y = clamp(80 / h, .06, .16); stage = [.36, y, .615, .97 - y]; } // below the menu bar
     else { const x = n ? clamp(mix(1) / w + .015, .40, .60) : .44; stage = [x, .13, 1 - x - px('--sar') / w, .84]; }
   };
   const resize = () => {
     w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight;
-    const dpr = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75) * quality; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+    const screenPx = devicePixelRatio || 1, sharp = clamp(screenPx, 1.5, 2), least = screenPx > 1.4 ? 1.35 : 1; // never fewer dots than the screen needs to look sharp
+    const dpr = moving && level ? Math.max(least, sharp * [1, .82, .66][level]) : sharp; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     place(0);
     camera.aspect = w / h; dustU.uPx.value = h * dpr / (2 * Math.tan(camera.fov * Math.PI / 360));
   };
   resize(); addEventListener('resize', resize);
+  const reflect = floor.onBeforeRender; floor.onBeforeRender = (...a) => { if (!level || !moving || turn++ % 2 === 0) reflect.apply(floor, a); }; // lighter: mirror every other frame
 
   const aim = v => {
     const [x, y, z, yaw, pitch, vw, vh] = v, tan = Math.tan(camera.fov * Math.PI / 360);
@@ -184,7 +188,9 @@ export function createScene(canvas, { reduced = false } = {}) {
     renderer, camera, scene,
     setBrand(n, pulse = true) { brand = n; branded.forEach(t => t.redraw(brand)); if (pulse) pulseAt = clock; },
     powerOn() { onAt = clock; },
-    lower() { quality = Math.max(.55, quality * .82); resize(); },
+    /* 0 = best. Slower machines get a lighter picture only while it moves; it is drawn in full again as soon as the scroll rests */
+    get level() { return level; }, set level(n) { level = clamp(n, 0, 2); resize(); },
+    motion(on) { if (on !== moving) { moving = on; if (level) resize(); } },
     fit(r) { rooms = r; },
     frame(T, dt) {
       place(T);

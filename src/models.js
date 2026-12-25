@@ -31,14 +31,24 @@ export function canvasTex(w, h, draw) {
   t.redraw = (...a) => { g.clearRect(0, 0, w, h); draw(g, w, h, ...a); t.needsUpdate = true; };
   t.redraw(); return t;
 }
-const FONT = '"Anybody","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+const FONT = '"Hanken Grotesk","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
 export function fitText(g, text, x, y, maxW, size, { weight = 750, align = 'center', stretch = 'expanded' } = {}) {
   g.textAlign = align; g.textBaseline = 'middle';
   if ('fontStretch' in g) g.fontStretch = stretch;
-  const set = s => { g.font = `${weight} ${s}px ${FONT}`; };
+  const set = s => { g.font = `${weight} ${s}px ${FONT}`; if ('letterSpacing' in g) g.letterSpacing = `${(-s * .035).toFixed(1)}px`; };
   set(size); const w = g.measureText(text).width;
   if (w > maxW) { size *= maxW / w; set(size); }
   g.fillText(text, x, y); return size;
+}
+
+/* A brand on a product: the visitor's name as text, or the real Jaynics logo while the name box is empty.
+   The logo's outlines are read from the page header, so there is one copy of them. */
+let _logo;
+const logo = () => _logo ??= (() => { const svg = document.querySelector('.logo svg'), p = [...svg.querySelectorAll('path')], b = svg.getBBox(); return { red: new Path2D(p[0].getAttribute('d')), dark: new Path2D(p[1].getAttribute('d')), x: b.x, y: b.y, w: b.width, h: b.height }; })();
+export function brandText(g, name, x, y, maxW, size, { dark = '#0b0b0c', red = '#e60012', tall = 1.55, ...font } = {}) {
+  if (name) { g.fillStyle = dark; return fitText(g, name, x, y, maxW, size, font); }
+  const l = logo(), k = Math.min(maxW / l.w, size * tall / l.h);
+  g.save(); g.translate(x - l.w * k / 2, y - l.h * k / 2); g.scale(k, k); g.translate(-l.x, -l.y); g.fillStyle = red; g.fill(l.red, 'evenodd'); g.fillStyle = dark; g.fill(l.dark, 'evenodd'); g.restore();
 }
 
 /* ---------- the picture on the TV ---------- */
@@ -53,14 +63,14 @@ export function screenMaterial(mask) {
       vec3 hue(float x){ vec3 a=vec3(.55,.0,.04), b=vec3(.95,.02,.08), c=vec3(1.,.16,.14), d=vec3(1.,.62,.52);
         x=clamp(x,0.,1.)*3.; return x<1.?mix(a,b,x):x<2.?mix(b,c,x-1.):mix(c,d,x-2.); }
       float rr(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
-      vec3 wall(vec2 p){
-        vec3 c=mix(vec3(.030,.028,.030),vec3(.075,.012,.018),p.y)+vec3(.20,.0,.02)*smoothstep(.9,.0,distance(p,vec2(1.45,.75)));
+      vec3 wall(vec2 p){ // white, with red silk running along the bottom and up the right
+        vec3 c=vec3(1.)-vec3(.012,.022,.022)*smoothstep(.5,1.4,distance(p,vec2(.6,.75)));
         for(int i=0;i<16;i++){ float f=float(i)/15.;
-          float y=.44+.19*sin(p.x*1.65+f*1.9+uT*.22)*(.7+.3*sin(uT*.17+f*4.))+(f-.5)*(.10+.62*pow(p.x/1.78,1.4))+.05*sin(p.x*4.1-uT*.31+f*3.);
-          float d=p.y-y; vec3 h=hue(f*.85+p.x*.10);
-          c+=h*(.0019/(abs(d)+.0022))*(.35+.65*f);
-          c+=h*.085*exp(-max(d,0.)*15.)*step(0.,d);
-        } return c; }
+          float y=.155+.10*sin(p.x*1.65+f*1.9+uT*.22)*(.7+.3*sin(uT*.17+f*4.))+(f-.5)*(.07+.74*pow(p.x/1.78,2.6))+.035*sin(p.x*4.1-uT*.31+f*3.);
+          float d=p.y-y; vec3 h=mix(vec3(.72,.0,.05),vec3(1.,.10,.12),clamp(f*.8+p.x*.12,0.,1.));
+          c=mix(c,h,.16*exp(-max(-d,0.)*7.5)*step(d,0.));
+          c=mix(c,h,clamp(.0021/(abs(d)+.0012),0.,1.)*(.35+.5*f)); }
+        return c; }
       void main(){
         vec2 uv=vUv;
         if(uPix>.001){ vec2 n=vec2(96.,54.); uv=mix(uv,(floor(uv*n)+.5)/n,step(.5,uPix)); }
@@ -68,10 +78,9 @@ export function screenMaterial(mask) {
         float r=distance(p,vec2(.889,.5)), w=uPulse*1.5;
         float ring=exp(-pow((r-w)*9.,2.))*exp(-uPulse*2.2);
         vec3 c=wall(p+normalize(p-vec2(.889,.5)+1e-4)*ring*.05);
-        c*=.86-.42*exp(-pow((p.y-.5)*3.4,2.))*exp(-pow((p.x-.889)*1.15,4.));
-        c+=vec3(1.,.25,.22)*ring*.25;
-        float m=texture2D(uMask,vec2(uv.x,uv.y-uHome*.16)).a;
-        c=mix(c,vec3(1.),m);
+        c=mix(c,vec3(1.),.86*exp(-pow((p.y-.58)*4.2,4.))*exp(-pow((p.x-.889)*1.35,4.))); // keep the logo's own ground clear
+        c=mix(c,vec3(.93,.05,.09),ring*.35);
+        vec4 m=texture2D(uMask,vec2(uv.x,uv.y-uHome*.16)); c=mix(c,pow(m.rgb,vec3(1./2.1)),m.a);
         if(uHome>.001){ vec2 q=p-vec2(.0,-.36*(1.-uHome));
           c=mix(c,c*.25,smoothstep(.52,.40,q.y)*uHome);
           for(int j=0;j<2;j++) for(int i=0;i<6;i++){ float fi=float(i),fj=float(j);
@@ -95,20 +104,20 @@ export function buildTV(screen, logoTex, low) {
   const layer = (n) => { const k = new THREE.Group(); k.userData.mats = []; g.add(k); L[n] = k; return k; };
   const own = (k, m) => { m.userData.c = m.color.clone(); m.userData.e = m.emissiveIntensity ?? 0; m.userData.env = m.envMapIntensity ?? 1; k.userData.mats.push(m); return m; };
 
-  // front frame
-  const fr = layer('frame'), mF = own(fr, std(0x17171b, { metalness: .85, roughness: .32 }));
-  fr.add(mesh(frameGeo(W + .07, H + .07, .035, .05), mF, 0, 0, 0));
-  fr.add(box(W + .07, .075, .056, mF, 0, -H / 2 - .062, .027));
+  // front frame: a thin metal edge, with the logo on a small tab under the picture
+  const fr = layer('frame'), mF = own(fr, std(0x1b1b1f, { metalness: .9, roughness: .3 }));
+  fr.add(mesh(frameGeo(W + .036, H + .036, .018, .036, .024, .005), mF, 0, 0, 0));
+  fr.add(rbox(.56, .05, .034, .012, mF, 0, -H / 2 - .034, .02));
   const badge = own(fr, new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false }));
-  fr.add(plane(.62, .058, badge, 0, -H / 2 - .062, .0565));
+  fr.add(plane(.448, .042, badge, 0, -H / 2 - .036, .0375));
   const led = own(fr, new THREE.MeshBasicMaterial({ color: RED, toneMapped: false }));
-  const dia = plane(.017, .017, led, W / 2 - .12, -H / 2 - .062, .0565); dia.rotation.z = Math.PI / 4; fr.add(dia);
+  const dia = plane(.011, .011, led, .245, -H / 2 - .036, .0375); dia.rotation.z = Math.PI / 4; fr.add(dia);
 
   // panel
   const pa = layer('panel');
   pa.add(plane(W, H, screen, 0, 0, .012));
   pa.add(box(W + .01, H + .01, .016, own(pa, std(0x0a0a0d, { roughness: .3 })), 0, 0, 0));
-  const glass = own(pa, new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: .10, roughness: .08, metalness: 0, clearcoat: 1, envMapIntensity: 1.1 }));
+  const glass = own(pa, new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: .022, roughness: .08, metalness: 0, clearcoat: 1, envMapIntensity: 1.1 }));
   pa.add(plane(W, H, glass, 0, 0, .016));
 
   // light: diffuser sheet, then the LED tray
@@ -147,11 +156,13 @@ export function buildTV(screen, logoTex, low) {
 
   // rear cover
   const re = layer('cover'), mR = own(re, std(0x141418, { roughness: .55, metalness: .25 }));
-  re.add(rbox(W + .05, H + .05, .05, .02, mR, 0, 0, 0)); re.add(rbox(W - .5, .95, .16, .05, mR, 0, -.34, -.07));
+  re.add(rbox(W + .03, H + .03, .03, .014, mR, 0, 0, 0)); re.add(rbox(W - .7, .9, .11, .045, mR, 0, -.34, -.05));
   const vent = own(re, std(0x050506, { roughness: .9 }));
   for (let i = 0; i < 26; i++) re.add(box(.05, .12, .01, vent, -1.2 + i * .096, .55, -.026));
   L.feet = new THREE.Group(); re.add(L.feet);
-  for (const s of [-1, 1]) for (const z of [-1, 1]) { const leg = box(.055, .36, .03, mR, s * 1.22, -H / 2 - .16, .03 + z * .13); leg.rotation.x = -z * .92; leg.rotation.z = s * .12; L.feet.add(leg); }
+{ // one slim stand in the middle: a flat neck on a thin metal plate
+    const mB = own(re, std(0x2a2b30, { metalness: .95, roughness: .34 })), foot = new THREE.ExtrudeGeometry(rrect(1.36, .5, .07), { depth: .012, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 2, curveSegments: 10 });
+    const f = mesh(foot, mB, 0, -H / 2 - .285, .02); f.rotation.x = -Math.PI / 2; L.feet.add(f); L.feet.add(rbox(.46, .42, .03, .012, mB, 0, -H / 2 - .075, -.045)); }
 
   return { group: g, L };
 }
@@ -191,25 +202,26 @@ export function glowTex() {
 }
 
 /* ---------- tablet ---------- */
+const face = (w, h, r) => { const s = new THREE.ShapeGeometry(rrect(w, h, r), 12), p = s.attributes.position, u = s.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return s; };
 export function buildTablet(tex) {
-  const g = new THREE.Group(), body = std(0x121216, { metalness: .7, roughness: .35 });
-  g.add(rbox(2.5, 1.56, .09, .044, body, 0, 0, 0, 6));
-  g.add(mesh(new THREE.ShapeGeometry(rrect(2.46, 1.52, .09)), new THREE.MeshPhysicalMaterial({ color: 0x020203, roughness: .1, clearcoat: 1 }), 0, 0, .0455));
-  const scr = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); g.add(plane(2.26, 1.4125, scr, 0, 0, .047));
-  g.add(plane(2.26, 1.4125, new THREE.MeshPhysicalMaterial({ color: 0, transparent: true, opacity: .08, roughness: .05, clearcoat: 1 }), 0, 0, .049));
-  const cam = mesh(new THREE.CylinderGeometry(.055, .055, .02, 24), std(0x050507, { roughness: .1, metalness: .9 }), 1.08, .6, -.05); cam.rotation.x = Math.PI / 2; g.add(cam);
+  const g = new THREE.Group(), body = std(0xb4b7be, { metalness: 1, roughness: .3 });
+  const sh = new THREE.ExtrudeGeometry(rrect(2.5, 1.61, .15), { depth: .056, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 3, curveSegments: 14 }); g.add(mesh(sh, body, 0, 0, -.028));
+  g.add(mesh(face(2.5, 1.61, .15), new THREE.MeshPhysicalMaterial({ color: 0x020203, roughness: .1, clearcoat: 1 }), 0, 0, .0365));
+  const scr = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); g.add(mesh(face(2.37, 1.481, .09), scr, 0, 0, .038));
+  g.add(mesh(face(2.37, 1.481, .09), new THREE.MeshPhysicalMaterial({ color: 0, transparent: true, opacity: .02, roughness: .05, clearcoat: 1 }), 0, 0, .040));
+  const cam = mesh(new THREE.CylinderGeometry(.07, .07, .02, 32), std(0x050507, { roughness: .1, metalness: .9 }), 1.04, .6, -.045); cam.rotation.x = Math.PI / 2; g.add(cam);
   return { group: g, scr };
 }
 
 /* ---------- watch ---------- */
 export function buildWatch(face) {
   const g = new THREE.Group();
-  const steel = std(0x3a3c44, { metalness: 1, roughness: .22 }), strap = std(0x17171b, { roughness: .72 });
-  const pr = [[0, -.10], [.60, -.10], [.685, -.04], [.70, .04], [.675, .095], [.62, .115], [.605, .10]].map(p => new THREE.Vector2(...p));
+  const steel = std(0x8d9098, { metalness: 1, roughness: .24 }), strap = std(0x17171b, { roughness: .72 });
+  const pr = [[0, -.10], [.58, -.10], [.67, -.055], [.703, .01], [.700, .070], [.680, .103], [.662, .108], [.655, .100]].map(p => new THREE.Vector2(...p));
   const c = mesh(new THREE.LatheGeometry(pr, 96), steel); c.rotation.x = Math.PI / 2; g.add(c);
-  g.add(mesh(new THREE.CircleGeometry(.607, 80), new THREE.MeshPhysicalMaterial({ color: 0x020203, roughness: .08, clearcoat: 1 }), 0, 0, .103));
-  const scr = new THREE.MeshBasicMaterial({ map: face, transparent: true, toneMapped: false }); g.add(mesh(new THREE.CircleGeometry(.56, 80), scr, 0, 0, .106));
-  const crown = mesh(new THREE.CylinderGeometry(.07, .07, .09, 24), steel, .735, .0, 0); crown.rotation.z = Math.PI / 2; g.add(crown);
+  g.add(mesh(new THREE.CircleGeometry(.660, 96), new THREE.MeshPhysicalMaterial({ color: 0x020203, roughness: .08, clearcoat: 1 }), 0, 0, .103));
+  const scr = new THREE.MeshBasicMaterial({ map: face, transparent: true, toneMapped: false }); g.add(mesh(new THREE.CircleGeometry(.640, 96), scr, 0, 0, .106));
+  const crown = mesh(new THREE.CylinderGeometry(.06, .06, .07, 32), steel, .725, .0, 0); crown.rotation.z = Math.PI / 2; g.add(crown);
   // closed strap: ring profile in the YZ plane, extruded across X, narrowed towards the buckle
   const out = new THREE.Shape(), inn = new THREE.Path(), N = 90, pt = (a, k) => { const y = Math.sin(a), z = Math.cos(a); return [z * (.80 - k), y * (.86 - k)]; };
   for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, o = pt(a, 0), q = pt(a, .075); i ? out.lineTo(...o) : out.moveTo(...o); i ? inn.lineTo(...q) : inn.moveTo(...q); }
@@ -225,14 +237,15 @@ export function buildWatch(face) {
 }
 
 /* ---------- audio ---------- */
-export function buildAudio(ledTex, cubeTex) {
+export function buildAudio(ledTex, cubeTex, markTex) {
   const g = new THREE.Group();
   const meshT = canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#1a1a1f'; c.fillRect(0, 0, w, h); c.fillStyle = '#060608'; for (let y = 0; y < h; y += 6) for (let x = (y / 6 % 2) * 3; x < w; x += 6) { c.beginPath(); c.arc(x, y, 1.9, 0, 7); c.fill(); } });
   meshT.wrapS = meshT.wrapT = THREE.RepeatWrapping; meshT.repeat.set(4, 1);
   const cloth = std(0xffffff, { map: meshT, roughness: .65, metalness: .4 }), gloss = std(0x0a0a0c, { roughness: .15, metalness: .5 });
-  g.add(rbox(3.5, .30, .30, .07, gloss, 0, .17, 0)); g.add(box(3.3, .2, .02, cloth, 0, .17, .146));
+  g.add(rbox(3.5, .28, .30, .10, gloss, 0, .16, 0, 8)); g.add(rbox(3.4, .17, .03, .014, cloth, 0, .165, .139));
   g.add(plane(.36, .12, new THREE.MeshBasicMaterial({ map: ledTex, transparent: true, toneMapped: false }), 0, .175, .158));
-  const sub = new THREE.Group(); sub.position.set(-1.25, 0, -1.15); g.add(sub);
+  g.add(plane(.40, .10, new THREE.MeshBasicMaterial({ map: cubeTex, transparent: true, toneMapped: false }), 1.36, .175, .158));
+  const sub = new THREE.Group(); sub.position.set(-1.25, 0, -1.15); g.add(sub); sub.add(plane(.44, .11, new THREE.MeshBasicMaterial({ map: cubeTex, transparent: true, toneMapped: false }), 0, .235, .478));
   const wood = std(0x121216, { roughness: .8 }); sub.add(rbox(.95, 1.18, .95, .03, wood, 0, .71, 0));
   for (const x of [-.36, .36]) for (const z of [-.36, .36]) sub.add(mesh(new THREE.CylinderGeometry(.05, .04, .12, 16), std(0xc8ccd6, { metalness: 1, roughness: .2 }), x, .06, z));
   const cone = mesh(new THREE.SphereGeometry(.3, 40, 16, 0, 6.3, 0, 1.0), std(0x26262d, { roughness: .35, metalness: .4 }), 0, .66, .36); cone.rotation.x = Math.PI / 2; cone.scale.set(1.05, .55, 1.05); sub.add(cone);
@@ -240,38 +253,41 @@ export function buildAudio(ledTex, cubeTex) {
   const cubes = [0xe60012, 0xe9e9ee, 0x8c8c94, 0x1b1b1f].map((col, i) => {
     const k = new THREE.Group(), m = std(col, { metalness: .75, roughness: .34 });
     k.add(rbox(.5, .42, .5, .075, m, 0, .22, 0, 6)); k.add(rbox(.44, .03, .44, .014, std(0x08080a, { roughness: .8 }), 0, .43, 0));
-    k.add(plane(.34, .085, new THREE.MeshBasicMaterial({ map: cubeTex, transparent: true, color: i === 1 ? 0x222226 : 0xffffff }), 0, .2, .2515));
+    k.add(plane(.34, .085, new THREE.MeshBasicMaterial({ map: i === 1 ? markTex : cubeTex, transparent: true, toneMapped: false }), 0, .2, .2515));
     k.position.set([.35, 1.0, 1.62, .98][i], 0, [-.95, -1.25, -.9, -.6][i]); k.rotation.y = [.35, -.15, -.5, .2][i]; g.add(k); return k;
   });
   return { group: g, sub, cone, cubes };
 }
 
 /* ---------- home ---------- */
-export function buildVac() {
-  const g = new THREE.Group(), blk = std(0x0d0d10, { roughness: .28, metalness: .35 }), top = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: .12, clearcoat: 1 }), ring = std(0x8d929e, { metalness: 1, roughness: .25 });
+export function buildVac(markTex) {
+  const g = new THREE.Group(), blk = std(0x0d0d10, { roughness: .28, metalness: .35 }), top = new THREE.MeshPhysicalMaterial({ color: 0xf1f1f3, roughness: .3, clearcoat: .6 }), ring = std(0x8d929e, { metalness: 1, roughness: .25 });
   const pr = [[0, .02], [.74, .02], [.79, .06], [.8, .2], [.78, .27], [.74, .3], [0, .3]].map(p => new THREE.Vector2(...p));
   g.add(mesh(new THREE.LatheGeometry(pr, 96), blk)); const t = mesh(new THREE.CircleGeometry(.735, 90), top, 0, .3015, 0); t.rotation.x = -Math.PI / 2; g.add(t);
   const r1 = mesh(new THREE.TorusGeometry(.742, .009, 8, 96), ring, 0, .3, 0); r1.rotation.x = Math.PI / 2; g.add(r1);
   g.add(rbox(.27, .012, .46, .006, std(0x1d1d22, { roughness: .4 }), .0, .305, -.42));
   const btn = mesh(new THREE.CylinderGeometry(.075, .075, .02, 40), ring, 0, .31, -.18); g.add(btn);
+  const mk = plane(.66, .165, new THREE.MeshBasicMaterial({ map: markTex, transparent: true, toneMapped: false }), 0, .304, .29); mk.rotation.set(-Math.PI / 2, 0, Math.PI / 2); g.add(mk);
   const dot = mesh(new THREE.CircleGeometry(.018, 20), new THREE.MeshBasicMaterial({ color: 0xe60012, toneMapped: false }), 0, .3225, -.18); dot.rotation.x = -Math.PI / 2; g.add(dot);
   const br = [-1, 1].map(s => { const b = new THREE.Group(); b.position.set(s * .52, .03, -.58); for (let i = 0; i < 3; i++) { const h = new THREE.Group(); h.rotation.y = i * Math.PI * 2 / 3; h.add(box(.34, .008, .03, std(0x3c3c44), .17, 0, 0)); b.add(h); } g.add(b); return b; });
   return { group: g, brushes: br };
 }
-export function buildBin() {
+export function buildBin(markTex) {
   const g = new THREE.Group(), steel = std(0xc6c9d2, { metalness: .72, roughness: .36 }), blk = std(0x111114, { roughness: .4 });
   g.add(rbox(.95, 1.45, .95, .15, steel, 0, .80, 0, 8)); g.add(rbox(.97, .12, .97, .05, blk, 0, .06, 0)); g.add(rbox(.99, .2, .99, .09, blk, 0, 1.5, 0, 6));
+  g.add(plane(.62, .155, new THREE.MeshBasicMaterial({ map: markTex, transparent: true, toneMapped: false }), 0, 1.12, .4765));
   const inner = box(.7, .02, .7, std(0x000000, { roughness: 1 }), 0, 1.602, 0); g.add(inner);
   const lid = new THREE.Group(); lid.position.set(0, 1.61, -.40); lid.add(rbox(.8, .05, .8, .025, std(0x3b3c44, { roughness: .35, metalness: .5 }), 0, .02, .40)); lid.add(rbox(.3, .012, .12, .005, std(0x2a2a31, { roughness: .2 }), 0, .05, .66));
   const eye = mesh(new THREE.CircleGeometry(.02, 16), new THREE.MeshBasicMaterial({ color: 0xe60012, toneMapped: false }), 0, .058, .66); eye.rotation.x = -Math.PI / 2; lid.add(eye); g.add(lid);
   return { group: g, lid };
 }
-export function buildPurifier() {
+export function buildPurifier(cubeTex) {
   const g = new THREE.Group(), wh = std(0xe6e8ee, { roughness: .42 }), blk = std(0x101014, { roughness: .2 });
   const t = canvasTex(1024, 256, (c, w, h) => { c.fillStyle = '#e6e8ee'; c.fillRect(0, 0, w, h); c.fillStyle = '#55575f'; for (let y = 14; y < h - 6; y += 13) for (let x = 6; x < w; x += 13) { c.beginPath(); c.arc(x, y, 3.1, 0, 7); c.fill(); } });
   g.add(mesh(new THREE.CylinderGeometry(.56, .58, .82, 64, 1, true), wh, 0, 1.02, 0)); g.add(mesh(new THREE.CylinderGeometry(.58, .57, .6, 64, 1, true), std(0xffffff, { map: t, roughness: .5 }), 0, .33, 0));
   g.add(mesh(new THREE.CylinderGeometry(.53, .565, .07, 64), blk, 0, 1.46, 0)); g.add(rbox(.3, 1.42, .12, .05, blk, 0, .74, .54));
   const pw = mesh(new THREE.TorusGeometry(.045, .008, 8, 30), new THREE.MeshBasicMaterial({ color: 0xe60012, toneMapped: false }), 0, .3, .605); g.add(pw);
+  const mk = plane(.5, .125, new THREE.MeshBasicMaterial({ map: cubeTex, transparent: true, toneMapped: false }), 0, .86, .603); mk.rotation.z = Math.PI / 2; g.add(mk);
   return { group: g };
 }
 

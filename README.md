@@ -13,3 +13,6 @@ GitHub Pages updates it a minute or two after every push to `main`. The front pa
 - `node build.mjs --link` also writes `link/`, the version used for the private preview link.
 - The quote form opens the visitor's own email app, addressed to sales@jaynics.com. To receive requests on a server instead, change `form.onsubmit` in `src/app.js`.
 - Product specs come from jaynics.com (December 2026).
+- Photos: `site/img/` holds the small versions, `site/img/hd/` the large ones, sharpened from the originals (620 px). For TVs and tablets the first photo (`{id}-m.webp`) is the original product with a new Jaynics picture placed on its screen; the older shots follow it in the gallery.
+- `src/logo.svg` is a clean redraw of the logo from jaynics.com. Replace it with the original artwork if you have it.
+- The 3D products are styled models, not exact copies of single products.

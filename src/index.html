@@ -31,7 +31,7 @@
   <p data-t="hero.p">We get TVs, tablets, wearables, audio and home appliances made for other brands. Type yours and watch it appear.</p>
   <label class="brand"><span data-t="hero.label">Your brand name</span><input id="brand" type="text" maxlength="18" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" data-ph="hero.ph" placeholder="Your brand"></label>
   <div class="row"><a class="btn" href="#quote" data-t="nav.quote">Request a quote</a><a class="link" href="#catalogue" data-t="hero.browse">Browse 71 products</a></div>
-</div><p class="hint" data-t="hero.hint">Scroll to take the TV apart</p></div></section>
+</div><p class="hint" data-t="hero.hint">Scroll to take the TV apart</p><div class="tick" id="tick" aria-hidden="true"></div></div></section>
 
 <section class="scene" id="parts"><div class="pin"><div class="copy">
   <h2 data-t="parts.h">Every part is a choice.</h2><p data-t="parts.p" class="lead">It carries your name, so you decide what goes inside.</p>
@@ -39,7 +39,7 @@
 </div></div></section>
 
 <section class="scene" id="sizes"><div class="pin"><div class="copy">
-  <p class="inch" id="inch" aria-hidden="true">18.5″</p>
+  <p class="inch" id="inch" aria-hidden="true">18.5"</p>
   <h2 data-t="sizes.h">Fourteen sizes from one supplier.</h2><p data-t="sizes.p">39 TVs to start from. 4K UHD begins at 43 inches.</p>
   <p class="as" id="as" aria-hidden="true"></p>
   <a class="link" href="#catalogue" data-cat="tv" data-t="sizes.a">See all 39 TVs</a>
@@ -51,6 +51,11 @@
   <h2 data-t="proc.h">From first message to your warehouse.</h2>
   <ol class="steps" data-steps="proc" data-n="6"></ol>
 </div></div></section>
+
+<section class="solid show" id="show" aria-roledescription="carousel">
+  <ul class="slides" id="slides"></ul>
+  <div class="bar"><div class="tabs" id="tabs"></div><button type="button" class="hold" id="hold"><i></i></button></div>
+</section>
 
 <section class="solid company" id="company"><div class="wrap two">
   <h2 data-t="co.h">In this business since 2002.</h2>
@@ -84,7 +89,7 @@
 </div></section>
 </main>
 
-<footer class="solid"><div class="wrap foot"><span>© <span id="yr">2026</span> Jaynics Technology Ltd.</span><span><a href="https://www.jaynics.com/html/terms" data-t="ft.terms">Terms</a><a href="https://www.jaynics.com/html/disclaimer" data-t="ft.disc">Disclaimer</a></span></div></footer>
+<footer class="solid"><div class="wordmark" aria-hidden="true">{{LOGO}}</div><div class="wrap foot"><span>© <span id="yr">2026</span> Jaynics Technology Ltd.</span><span><a href="https://www.jaynics.com/html/terms" data-t="ft.terms">Terms</a><a href="https://www.jaynics.com/html/disclaimer" data-t="ft.disc">Disclaimer</a></span></div></footer>
 
 <dialog id="sheet" aria-labelledby="shName"><div class="sheet">
   <button type="button" class="x" id="shX" aria-label="Close"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
