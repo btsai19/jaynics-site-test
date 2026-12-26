@@ -30,19 +30,26 @@ const fav = store.list('fav'), cmp = store.list('cmp'), lists = { fav, cmp };
 let lang = 'en';
 const t = (k, v = {}) => { let s = T[lang][k] ?? T.en[k] ?? k; if (k in COUNT) s = s.replace('{n}', COUNT[k]); for (const [a, b] of Object.entries(v)) s = s.replace(`{${a}}`, b); return s; };
 
-$$('[data-steps]').forEach(ul => { const k = ul.dataset.steps; for (let i = 0; i < +ul.dataset.n; i++) ul.append(el('li', {}, el('button', { type: 'button' }, el('i', { 'aria-hidden': 'true' }), el('span', { 'data-t': `${k}.${i}.h` })), el('div', {}, el('p', { 'data-t': `${k}.${i}.p` })))); });
+$$('[data-steps]').forEach(ul => { const k = ul.dataset.steps; for (let i = 0; i < +ul.dataset.n; i++) ul.append(el('li', {}, el('button', { type: 'button' }, el('i', { 'aria-hidden': 'true' }), el('span', { 'data-t': `${k}.${i}.h` })), el('div', {}, el('strong', { className: 'ttl', 'aria-hidden': 'true', 'data-w': `${k}.${i}.h` }), el('p', { 'data-t': `${k}.${i}.p` })))); });
 ['tablet', 'wear', 'speaker', 'home'].forEach((c, i) => $('#rangeStack').children[i].lastChild.append(el('a', { className: 'link', href: '#catalogue', 'data-cat': c, 'data-t': `range.${i}.a` })));
+/* a headline whose letters can roll in one after the other (the whole text stays readable for screen readers) */
+const CJK = /[\u3000-\u9fff\uff00-\uffef]/;
+function split(e, s, letters = true) {
+  const box = el('span', { 'aria-hidden': 'true' }); let i = 0, len = 0; for (const c of s) len += CJK.test(c) ? 2 : 1; e.style.setProperty('--z', Math.min(1, 12.5 / len).toFixed(3));
+  for (const w of s.match(/[\u3000-\u9fff\uff00-\uffef]|[^\s\u3000-\u9fff\uff00-\uffef]+|\s+/g) || []) { if (!w.trim()) { box.append(' '); continue; } const o = el('span', { className: 'w' }); for (const c of letters ? w : [w]) { const l = el('span', { className: 'l', textContent: c }); l.style.setProperty('--i', i++); o.append(l); } box.append(o); }
+  e.replaceChildren(el('span', { className: 'vh', textContent: s }), box);
+}
 $('#ruler').append(...SIZES.map((s, i) => { const b = el('button', { type: 'button' }, el('span')); b.onclick = () => goTo(2, .045 + (i + .5) / 13 * .84); return el('li', {}, b); }));
 /* products menu: one picture per kind of product */
 $('#megaL').append(...[['tv', 108], ['tablet', 133], ['wear', 92], ['speaker', 104], ['home', 98]].map(([c, id]) => el('li', {}, el('a', { href: '#catalogue', 'data-cat': c }, el('img', photo(id, shots(DATA.find(p => p.id === id))[0], '200px')), el('span', { 'data-t': 'cat.' + (c === 'tv' ? 'tvs' : c) }), el('small', { textContent: N(c) })))));
 
 function setLang(l) {
   lang = l; document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; document.title = t('title'); $('meta[name=description]').content = t('desc');
-  $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); $$('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); });
+  $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); $$('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); }); $$('[data-w]').forEach(e => split(e, t(e.dataset.w))); headline();
   $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l)); $('#shX').setAttribute('aria-label', t('close')); $('#status').textContent = '';
   $$('[data-a]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.a)); e.title = t(e.dataset.a); }); $$('[data-al]').forEach(e => e.setAttribute('aria-label', t(e.dataset.al)));
   [...$('#ruler').children].forEach((li, i) => { const s = l === 'de' ? String(SIZES[i]).replace('.', ',') : SIZES[i]; li.firstChild.firstChild.textContent = s; li.firstChild.setAttribute('aria-label', s + '"'); });
-  sorts(); faqs(); chips(); list(); basket(); dock(); lastSize = 0; holdLabel(); show.last = -1; more?.text(); page?.build(); world?.text(); measure();
+  sorts(); faqs(); chips(); list(); basket(); dock(); lastSize = 0; painted = null; holdLabel(); show.last = -1; more?.text(); page?.build(); world?.text(); measure();
 }
 $$('[data-lang]').forEach(b => b.onclick = () => { try { localStorage.jaynicsLang = b.dataset.lang; } catch {} setLang(b.dataset.lang); });
 
@@ -130,13 +137,10 @@ $('#copy').onclick = async () => { if (!valid()) return; const m = letter(), s =
 form.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true' && e.target.checkValidity()) { e.target.removeAttribute('aria-invalid'); $('#status').textContent = ''; } });
 
 /* ---------- things that move by themselves: ticker, banner, product strip ---------- */
-{ // ticker along the bottom of the first screen: two equal halves, so it can loop without a seam
-  const keys = ['cat.led', 'cat.android', 'cat.vidaa', 'cat.tablet', 'logo', 'cat.watch', 'cat.band', 'cat.speaker', 'proc.1.h', 'logo'];
-  const half = () => el('div', {}, ...[...keys, ...keys].map(k => k === 'logo' ? $('.logo svg').cloneNode(true) : el('span', { 'data-t': k })));
-  $('#tick').append(half(), half());
+{ // the names of what we make, in big type, passing the row of products
+  const keys = ['cat.led', 'cat.tablet', 'logo', 'cat.watch', 'cat.android', 'cat.band', 'cat.speaker', 'logo', 'cat.vidaa', 'proc.1.h'];
+  $('#names').append(...[...keys, ...keys].map(k => k === 'logo' ? $('.logo svg').cloneNode(true) : el('span', { 'data-t': k })));
 }
-/* on the first bit of scrolling its words sink away one after the other, so the strip never travels across the TV */
-const tick = $('#tick'); let tickAt = -1; function sink() { const q = clamp(scrollY / (innerHeight * .2)); if (q === tickAt) return; tickAt = q; tick.style.visibility = q < 1 ? '' : 'hidden'; const w = innerWidth; for (const e of tick.querySelectorAll('span,svg')) { const x = clamp(e.getBoundingClientRect().left / w), k = clamp(q * 2 - x); e.style.transform = k ? `translateY(${(k * k * 74).toFixed(1)}px) rotate(${(k * 9).toFixed(1)}deg)` : ''; e.style.opacity = 1 - k; } }
 const SLIDES = [['tv', 108], ['tablet', 133], ['wear', 93], ['speaker', 104], ['home', 98]];
 const slides = $('#slides'), deck = $('#deck'), tabs = $('#tabs'), hold = $('#hold'), nS = SLIDES.length;
 /* The frame stands still and only what is in it changes. An empty track scrolls behind it, so swiping works as usual; the frame sticks to its left edge. */
@@ -159,21 +163,21 @@ for (const [e, v] of [['pointerenter', true], ['pointerleave', false], ['focusin
 new IntersectionObserver(([e]) => { show.seen = e.isIntersecting; }, { rootMargin: '80px' }).observe($('#show'));
 
 /* two rows of products that never stop, in opposite directions; scrolling gives them a push */
-const band = $('#drift'), RUN = 3, rows = [...band.children].map((ul, r) => {
+const band = $('#drift'), RUN = 3; let bandNear = false; new IntersectionObserver(([e]) => { bandNear = e.isIntersecting; }, { rootMargin: '100px' }).observe(band); const rows = [...band.querySelectorAll('ul')].map((ul, r) => {
   const ids = [108, 92, 104, 110, 98, 90, 85, 133, 84, 88, 83, 111, 97, 103, 86, 94, 101, 132];
   for (let n = 0; n < RUN; n++) ul.append(...ids.map(id => { const p = DATA.find(x => x.id === id), b = el('button', { type: 'button', 'aria-label': p.name, tabIndex: n ? -1 : 0 }, el('img', photo(id, shots(p)[0], '(max-width:800px) 160px, 300px'))); b.onclick = () => sheet(p); lively(b, b, p); return el('li', n ? { 'aria-hidden': 'true' } : {}, b); }));
-  return { ul, x: 0 };
-});
+  return { ul, x: 0, run: RUN };
+}); rows.push({ ul: $('#names'), x: 0, run: 2 });
 if (reduced) band.style.overflowX = 'auto';
 let bandHeld = false, lastY = scrollY, push = 0;
 band.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') bandHeld = !!e.target.closest('button'); }); band.addEventListener('pointerleave', () => { bandHeld = false; });
 band.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; bandHeld = true; const r = rows.find(o => o.ul.contains(e.target)); if (r) r.x = e.target.parentNode.offsetLeft - innerWidth * .2; }); band.addEventListener('focusout', () => { bandHeld = false; });
 function drift(dt) {
-  const dy = scrollY - lastY; lastY = scrollY; if (reduced) return; const r = band.getBoundingClientRect(); if (r.bottom < -100 || r.top > innerHeight + 100) return;
+  const dy = scrollY - lastY; lastY = scrollY; if (reduced || !bandNear) return;
   push += (clamp(dy, -60, 60) * 14 - push) * (1 - Math.exp(-dt * 6));
-  rows.forEach((o, i) => { const len = o.ul.scrollWidth / RUN; o.x += (i ? -1 : 1) * ((bandHeld ? 0 : 46) + Math.abs(push)) * dt; o.x = ((o.x % len) + len) % len; o.ul.style.transform = `translate3d(${(-o.x).toFixed(1)}px,0,0)`; });
+  rows.forEach((o, i) => { const len = o.len ||= o.ul.scrollWidth / o.run; o.x += (i ? -1 : 1) * ((bandHeld && !i ? 0 : i ? 70 : 46) + Math.abs(push)) * dt; o.x = ((o.x % len) + len) % len; o.ul.style.transform = `translate3d(${(-o.x).toFixed(1)}px,0,0)`; });
 }
-let stripAt = 0; (function strips(now) { requestAnimationFrame(strips); const dt = Math.min(((now || 0) - stripAt) / 1000, .05); stripAt = now || 0; if (dt > 0 && !page?.isOpen) { sink(); drift(dt); show.step(dt); world?.step(dt); } })();
+let stripAt = 0; (function strips(now) { requestAnimationFrame(strips); const dt = Math.min(((now || 0) - stripAt) / 1000, .05); stripAt = now || 0; if (dt > 0 && !page?.isOpen) { drift(dt); show.step(dt); world?.step(dt); } })();
 
 /* ---------- clocks, menu ---------- */
 const clock = () => { const o = { hour: '2-digit', minute: '2-digit', hour12: false }, d = new Date(); $('#tYou').textContent = d.toLocaleTimeString('en-GB', o); $('#tWe').textContent = d.toLocaleTimeString('en-GB', { ...o, timeZone: 'Asia/Taipei' }); };
@@ -188,21 +192,39 @@ const secs = ['hero', 'parts', 'sizes', 'range', 'process'].map(i => $('#' + i))
 function room(p) {
   const b = p.querySelector('.stagebox'), l = p.parentNode.id === 'sizes' && p.querySelector('.lede'); if (l && b.offsetWidth > p.offsetWidth * .8) return [0, 0, p.offsetWidth, l.offsetTop + 2]; return [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight];
 }
-function measure() { vh = innerHeight; const r = $$('.scene .pin').map(room); scene?.fit(r); marks = secs.map(s => { const a = s.offsetTop; return [a, Math.max(a + 1, a + s.offsetHeight - $('.pin').offsetHeight)]; }); }
+function measure() { vh = innerHeight; rows.forEach(o => { o.len = 0; }); headline.fit(); stack(true); painted = null; const r = $$('.scene .pin').map(room); scene?.fit(r); marks = secs.map(s => { const a = s.offsetTop; return [a, Math.max(a + 1, a + s.offsetHeight - $('.pin').offsetHeight)]; }); }
 function timeline(y) { for (let i = 0; i < marks.length; i++) { const [a, b] = marks[i], nx = marks[i + 1]?.[0] ?? b + vh; if (y < a) return 0; if (y <= b) return 2 * i + (y - a) / (b - a); if (y < nx) return 2 * i + 1 + (y - b) / (nx - b); } return 10; }
 const goTo = (i, f) => { const [a, b] = marks[i]; scrollTo({ top: a + (b - a) * f }); };
 $$('#parts .steps button').forEach((b, i) => b.onclick = () => goTo(1, .13 + (i + .55) * .125)); $$('#process .steps button').forEach((b, i) => b.onclick = () => goTo(4, (i + .5) / 6));
 
+/* ---------- first screen: the last words of the headline are the box for the visitor's brand ---------- */
+function headline() { const [a, b] = t('hero.h').split('{b}'), h = $('#h1'), own = $('#own'); [...h.childNodes].forEach(n => n !== own && n.remove()); const mk = (s, k) => s.split(/(\s+)/).filter(Boolean).map(w => { if (!w.trim()) return ' '; const l = el('span', { className: 'l', textContent: w }); l.style.setProperty('--i', k++); return el('span', { className: 'w' }, l); }); own.before(...mk(a, 0)); own.after(...mk(b, 5)); headline.fit(); }
+headline.fit = () => { const h = $('#h1'), own = $('#own'), inp = $('#brand'), gh = $('#gh'), W = innerWidth, H = innerHeight, pad = parseFloat(getComputedStyle(h).paddingLeft) * 2, one = getComputedStyle(h).whiteSpace === 'nowrap', wide = x => { gh.textContent = x; return own.offsetWidth; };
+  h.style.setProperty('--hf', '100px'); h.style.setProperty('--of', 1); const ph = wide(inp.placeholder), box = e => e.getBoundingClientRect(), room = h.clientWidth - pad, rest = one ? box(h.lastElementChild).right - box(h.firstElementChild).left - ph : 0, base = one ? Math.min(room / (rest + ph) * 98, H * .15) : Math.min(room / ph * 100, H * (H < 521 ? .115 : .082), W * .155);
+  h.style.setProperty('--hf', base.toFixed(1) + 'px'); const v = inp.value || inp.placeholder, now = wide(v); h.style.setProperty('--of', Math.min(1, (one ? room - rest * base / 100 : room) / now).toFixed(3)); };
+const FLOATS = [ // name, place on wide screens (% of the box, size in vw), place on upright screens, tilt, nearness, out of focus
+  ['tablet', 11.5, 25, 18, 7, 14, 27, -7, 1.1], ['robot', 88.5, 22, 17, 92, 13, 27, 6, 1.2], ['watch', 16.5, 58, 13.5, 11, 88, 25, -5, 1.9], ['lamp', 82.5, 57, 12.5, 90, 86, 24, 7, 1.8], ['steel', 4.8, 62, 7.5, 0, 0, 0, 9, .7], ['mixer', 94.5, 60, 11, 0, 0, 0, -6, .9]];
+$('#floats').append(...FLOATS.map(([n, x, y, z, tx, ty, tz, r, d, b], i) => { const o = el('span', { className: 'fl' + (tz ? '' : ' far') + (b ? ' soft' : '') }, el('span', {}, el('img', { src: `img/fl/${n}.webp`, alt: '', decoding: 'async' }))); for (const [k, v] of Object.entries({ x: x + '%', y: y + '%', z: z + 'vw', tx: tx + '%', ty: ty + '%', tz: tz + 'vw', r: r + 'deg', d, i, ox: ((x - 50) / 50).toFixed(2), oy: ((y - 42) / 60).toFixed(2) })) o.style.setProperty('--' + k, v); return o; }));
+const look = { x: 0, y: 0, gx: 0, gy: 0 }; if (matchMedia('(hover:hover)').matches && !reduced) addEventListener('pointermove', e => { look.gx = e.clientX / innerWidth * 2 - 1; look.gy = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+function float(dt) { if (Math.abs(look.gx - look.x) + Math.abs(look.gy - look.y) < .002) return; const k = 1 - Math.exp(-dt * 5); look.x += (look.gx - look.x) * k; look.y += (look.gy - look.y) * k; const s = $('#floats').style; s.setProperty('--mx', look.x.toFixed(3)); s.setProperty('--my', look.y.toFixed(3)); }
+
+/* the list beside the range: the current name stands large, the others wait small above and below it */
+const upright = matchMedia('(max-width:1100px) and (orientation:portrait),(max-width:700px),(orientation:landscape) and (max-height:520px)'); let rowsH = null;
+function stack(fresh) { const ul = $('#rangeStack'), L = [...ul.children]; if (upright.matches || document.documentElement.classList.contains('no3d')) { ul.style.height = ''; return; } if (fresh || !rowsH) rowsH = L.map(l => [l.firstChild.offsetHeight, l.lastChild.offsetHeight]); const S = .42, gap = innerHeight * .018, on = Math.max(0, L.findIndex(l => l.classList.contains('on'))); let y = 0; L.forEach((l, i) => { l.style.setProperty('--y', y.toFixed(1) + 'px'); y += (i === on ? rowsH[i][0] + rowsH[i][1] : rowsH[i][0] * S) + gap; }); ul.style.height = Math.max(...rowsH.map((a, i) => rowsH.reduce((t, b, j) => t + (i === j ? b[0] + b[1] : b[0] * S) + gap, 0))) + 'px'; }
+
 const pl = $$('#parts .steps li'), ql = $$('#process .steps li'), rl = [...$('#rangeStack').children], szl = [...$('#ruler').children]; rl.forEach((l, i) => { l.querySelector('button').onclick = () => goTo(3, (i + .5) / 4); }); let last = {}, lastSize = 0;
-const only = (k, list, i) => { if (last[k] === i) return; last[k] = i; list.forEach((e, j) => { e.classList.toggle('on', j === i); const b = e.querySelector('button'); if (b) j === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }); };
+const only = (k, list, i) => { if (last[k] === i) return; last[k] = i; const I = { parts: $('#partsI'), proc: $('#procI') }[k]; if (I) { I.classList.toggle('on', i < 0); I.classList.toggle('past', i >= 0); } list.forEach((e, j) => { e.classList.toggle('on', j === i); e.classList.toggle('past', j < i); const b = e.querySelector('button'); if (b) j === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }); if (k === 'range') stack(); };
 const RES = { HD: 'HD', FHD: 'Full HD', UHD: '4K UHD' };
 const pins = $$('.scene .pin'); pins.forEach((p, i) => p.addEventListener('focusin', e => { if (p.classList.contains('off') && e.target.matches(':focus-visible')) goTo(i, i ? .3 : 0); }));
+let painted = null;
 function paint(T, info) {
+  if (painted === T) return; painted = T;
   pins.forEach((p, i) => { const o = (i ? clamp((T - 2 * i + .3) / .25) : 1) * clamp(1 - (T - 2 * i - 1.02) / .22); p.style.opacity = o.toFixed(3); p.classList.toggle('off', o < .5); }); // the text stays where it is and gives way to the next one
-  if (T < 1.5) { const c = clamp(1 - (T - .07) / .3), f = clamp((T - .86) / .12); pins[0].style.setProperty('--c', c.toFixed(3)); pins[0].style.setProperty('--f', f.toFixed(3)); pins[0].classList.toggle('gone', c < .3); }
+  if (T < 1.5) { const e = clamp((T - .015) / .4), f = clamp((T - .8) / .2), P = pins[0]; P.style.setProperty('--e', (e * e * (1.6 - .6 * e)).toFixed(4)); P.style.setProperty('--f', (f * f * (3 - 2 * f)).toFixed(3)); P.classList.toggle('gone', e >= 1); P.classList.toggle('going', e > .3); }
+  $('#top').classList.toggle('flat', T < .012);
   $('#top').classList.toggle('over', T > .82 && T < 1.3);
-  only('parts', pl, T < 2.13 ? -1 : clamp(Math.floor(info.seg), 0, 5)); only('range', rl, T < 5.7 ? -1 : clamp(Math.floor((clamp(T - 6)) * 4 + .02), 0, 3)); only('proc', ql, T < 7.9 ? -1 : clamp(Math.floor(clamp(T - 8) * 6 + .02), 0, 5));
-  if (T > 7.9) for (let i = 0; i < 6; i++) ql[i].style.setProperty('--f', clamp((T - 8) * 6 - i).toFixed(3)); if (T > 1.9 && T < 3.3) for (let i = 0; i < 6; i++) pl[i].style.setProperty('--f', clamp(info.seg - i).toFixed(3));
+  only('parts', pl, T < 2.13 ? -1 : clamp(Math.floor(info.seg), 0, 5)); only('range', rl, T < 5.7 ? -1 : clamp(Math.floor((clamp(T - 6)) * 4 + .02), 0, 3)); only('proc', ql, T < 8.01 ? -1 : clamp(Math.floor(clamp(T - 8) * 6 + .02), 0, 5));
+  if (T > 5.6 && T < 7.7) for (let i = 0; i < 4; i++) rl[i].style.setProperty('--f', clamp((T - 6) * 4 - i).toFixed(3)); if (T > 7.6) for (let i = 0; i < 6; i++) ql[i].style.setProperty('--f', clamp((T - 8) * 6 - i).toFixed(3)); if (T > 1.9 && T < 3.3) for (let i = 0; i < 6; i++) pl[i].style.setProperty('--f', clamp(info.seg - i).toFixed(3));
   if (T > 3 && T < 6) { const s = SIZES.reduce((a, b) => Math.abs(b - info.sz) < Math.abs(a - info.sz) ? b : a); const i = $('#inch'); i.style.setProperty('--k', clamp((info.sz - 18.5) / 63.5).toFixed(3));
     if (s !== lastSize) { lastSize = s; szl.forEach((l, j) => l.classList.toggle('on', SIZES[j] === s)); i.textContent = (lang === 'de' ? String(s).replace('.', ',') : s) + '"'; const m = DATA.filter(p => p.size === s), res = [...new Set(m.map(p => RES[p.name.match(/(UHD|FHD|HD)/)[1]]))].sort(), c = ['led', 'android', 'vidaa'].filter(c => m.some(p => p.cat === c)).map(c => tcat(c)); $('#as').textContent = `${res.join(lang === 'zh' ? '、' : ', ')}. ${t('sizes.as')} ${c.join(lang === 'zh' ? '、' : ', ')}${lang === 'zh' ? '。' : '.'}`.replace(/\. (?=可選)/, '，'); } }
 }
@@ -211,7 +233,7 @@ const tcat = c => t('cat.' + c);
 let scene = null; const canvas = $('#stage');
 try { if (location.search.includes('no3d')) throw 0; scene = createFilm(canvas, { reduced, logo: document.querySelector('.logo svg').outerHTML }); } catch (e) { document.documentElement.classList.add('no3d'); for (const [s, id] of [['hero', 'dive-000'], ['sizes', 'room'], ['range', 'aud-010'], ['process', 'load-021']]) $(`#${s} .pin`).append(el('span', { className: 'still' }, el('img', { src: window.__IMG?.['film/' + id] || `img/film/${id}.webp`, alt: '' }))); }
 
-const setBrand = v => { scene?.setBrand(v); $('#full').classList.toggle('own', !!v); form.elements.company.value = v; }; $('#brand').oninput = e => { const v = e.target.value.trim(); setBrand(v); page.brand(v); }; $('#brand').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+const setBrand = v => { scene?.setBrand(v); $('#full').classList.toggle('own', !!v); form.elements.company.value = v; }; $('#brand').oninput = e => { headline.fit(); const v = e.target.value.trim(); setBrand(v); page.brand(v); }; $('#brand').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
 let cur = null, prev = 0, rest = 0;
 function loop(now) {
@@ -219,14 +241,14 @@ function loop(now) {
   if (goal >= 9.98 && cur > 9.95) { cur = goal; return; } // canvas is covered: stop drawing
   cur = cur === null || reduced || Math.abs(goal - cur) > 1.6 ? goal : cur + (goal - cur) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - cur) < 1e-4) cur = goal;
   rest = Math.abs(goal - cur) > 2e-4 ? 0 : rest + raw; 
-  paint(cur, scene.frame(cur, dt)); canvas.style.opacity = 1 - clamp((cur - 9) / .24);
+  if (cur < .6) float(dt); paint(cur, scene.frame(cur, dt)); canvas.style.opacity = 1 - clamp((cur - 9) / .24);
 
 }
 addEventListener('resize', measure);
 more = extras({ $, el, t, DATA, label, shots, src, icon, reduced, toast, group: groupOf, lang: () => lang, help: o => helpO(o) }); if (packed) $('#pdf').href = 'https://btsai19.github.io/jaynics-site-test/site/jaynics-catalogue.pdf', $('#pdf').target = '_blank';
-page = productPage({ more, $, el, t, spec, DATA, src, large, shots, photo, label, sub, addBtn, SCENE, sceneUrl, reduced, lively, store, toast, table, mark, lang: () => lang, group: groupOf, dock, seen: recent, refresh: () => { list(); chips(); }, brand: v => { $('#brand').value = v; setBrand(v); } });
-world = places({ $, el, t, DATA, SCENE, ORDER, sceneUrl, label, reduced, open: sheet });
+page = productPage({ more, $, el, t, spec, DATA, src, large, shots, photo, label, sub, addBtn, SCENE, sceneUrl, reduced, lively, store, toast, table, mark, lang: () => lang, group: groupOf, dock, seen: recent, refresh: () => { list(); chips(); }, brand: v => { $('#brand').value = v; headline.fit(); setBrand(v); } });
+world = places({ $, el, t, DATA, SCENE, ORDER, sceneUrl, label, reduced, open: sheet, split });
 let first = 'en'; try { first = localStorage.jaynicsLang || first; } catch {} const asked = new URLSearchParams(location.search).get('lang'); if (T[asked]) first = asked; else if (!T[first]) first = 'en';
 setLang(first); page.route();
-if (scene) { const f = document.fonts, go = () => scene.setBrand($('#brand').value.trim(), false); Promise.race([Promise.all([f.load('700 40px "Archivo"')]), new Promise(r => setTimeout(r, 1500))]).then(() => { go(); measure(); setTimeout(() => scene.powerOn(), 250); requestAnimationFrame(loop); }); window.__jaynics = { scene, timeline, set: v => { cur = v; } }; } (window.__jaynics ??= {}).page = page; window.__jaynics.world = world; window.__jaynics.more = more; window.__jaynics.show = show;
+if (scene) { const f = document.fonts, go = () => scene.setBrand($('#brand').value.trim(), false); Promise.race([Promise.all([f.load('700 40px "Archivo"')]), new Promise(r => setTimeout(r, 1500))]).then(() => { document.documentElement.classList.add('go'); go(); measure(); setTimeout(() => scene.powerOn(), 250); requestAnimationFrame(loop); }); window.__jaynics = { scene, timeline, set: v => { cur = v; } }; } (window.__jaynics ??= {}).page = page; window.__jaynics.world = world; window.__jaynics.more = more; window.__jaynics.show = show;
 addEventListener('load', measure);

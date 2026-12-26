@@ -5,7 +5,7 @@ export const SIZES = [18.5, 21.5, 24, 25, 32, 40, 43, 50, 55, 58, 65, 70, 75, 82
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const along = (K, x) => { if (x <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (x <= K[i][0]) return mix(K[i - 1][1], K[i][1], (x - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K.at(-1)[1]; };
 const R = 9 / 16; // every picture is 16:9
-const PICS = ['dawn', 'bay2', 'sun', 'pines']; // what is on TV
+const PICS = ['dawn', 'sun', 'pines']; // what is on TV
 /* how the scroll position runs through the shot in which the TV comes apart: it lingers on every part */
 const OPEN = [[1.2, 0], [2, .14], [2.08, .25], [2.13, .295], [2.17, .325], [2.225, .355], [2.285, .415], [2.345, .445], [2.425, .645], [2.47, .675], [2.54, .715], [2.595, .745], [2.665, .785], [2.715, .815], [2.8, .97], [2.87, 1], [3, 1]];
 /* on narrow screens a shot is not shown whole: [moment, middle x, middle y, how much of its width counts] */
@@ -29,9 +29,9 @@ export function createFilm(canvas, { reduced = false, logo }) {
   const url = k => window.__IMG?.['film/' + k] || `img/${dir}/${k}.webp`;
   const pack = !!window.__IMG;
   /* ---------- pictures: fetched in a useful order, unpacked only around the place where you are ---------- */
-  const files = new Map(), maps = new Map(), queue = []; let busy = 0;
+  const files = new Map(), maps = new Map(), queue = []; let busy = 0, lack = true; const born = performance.now();
   const blob = async k => { if (pack && !window.__IMG['film/' + k]) throw new Error('not here yet'); const u = url(k); if (u.startsWith('data:')) { const s = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: 'image/webp' }); } const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.blob(); };
-  function pump() { while (busy < 6 && queue.length) { const k = queue.shift(); if (files.has(k)) continue; busy++; files.set(k, null); blob(k).then(b => { files.set(k, b); }, () => { files.delete(k); }).finally(() => { busy--; dirty = true; pump(); }); } }
+  function pump() { while (busy < (performance.now() - born < 4000 ? 3 : 6) && queue.length) { const k = queue.shift(); if (files.has(k)) continue; busy++; files.set(k, null); blob(k).then(b => { files.set(k, b); if (lack) dirty = true; }, () => { files.delete(k); }).finally(() => { busy--; pump(); }); } }
   const name = (s, i) => `${s}-${String(i).padStart(3, '0')}`;
   const order = Object.keys(SHOTS); // as they come in the page
   function plan(now) { // first a rough version of everything near, then the pictures in between
@@ -42,13 +42,13 @@ export function createFilm(canvas, { reduced = false, logo }) {
   function get(k) { // the unpacked picture, or nothing yet
     const m = maps.get(k); if (m) { m.t = performance.now(); return m.im; }
     const b = files.get(k); if (!b) return null;
-    const e = { t: performance.now(), im: null }; maps.set(k, e); createImageBitmap(b).then(im => { if (maps.get(k) !== e) { im.close(); return; } e.im = im; dirty = true; }, () => maps.delete(k));
+    const e = { t: performance.now(), im: null }; maps.set(k, e); createImageBitmap(b).then(im => { if (maps.get(k) !== e) { im.close(); return; } e.im = im; if (lack) dirty = true; }, () => maps.delete(k));
     if (maps.size > (small ? 26 : 34)) { const [ok, o] = [...maps].filter(([, x]) => x.im && x !== e).sort((x, y) => x[1].t - y[1].t)[0] || []; if (o && performance.now() - o.t > 300) { maps.delete(ok); o.im.close(); } }
     return null;
   }
   let shown = {}; // the last picture drawn of each shot, kept until a better one is there
   function pick(s, u) {
-    const n = SHOTS[s].n, i = Math.round(clamp(u) * (n - 1)); for (let d = 0; d < n; d++) for (const j of d ? [i - d, i + d] : [i]) if (j >= 0 && j < n && files.get(name(s, j))) { const im = get(name(s, j)); if (im) { shown[s] = j; for (const x of [j + 1, j + 2, j - 1]) if (x >= 0 && x < n) get(name(s, x)); return [im, j]; } if (d === 0) { const p = shown[s] !== undefined && maps.get(name(s, shown[s]))?.im; if (p) return [p, shown[s]]; } }
+    const n = SHOTS[s].n, i = Math.round(clamp(u) * (n - 1)); if (!maps.get(name(s, i))?.im) lack = true; for (let d = 0; d < n; d++) for (const j of d ? [i - d, i + d] : [i]) if (j >= 0 && j < n && files.get(name(s, j))) { const im = get(name(s, j)); if (im) { shown[s] = j; for (const x of [j + 1, j + 2, j - 1]) if (x >= 0 && x < n) get(name(s, x)); return [im, j]; } if (d === 0) { const p = shown[s] !== undefined && maps.get(name(s, shown[s]))?.im; if (p) return [p, shown[s]]; } }
     return null;
   }
   /* ---------- single pictures ---------- */
@@ -73,10 +73,9 @@ export function createFilm(canvas, { reduced = false, logo }) {
   function stick(im, H, u0, v0, u1, v1, n = 14) { const W = im.width, Z = im.height; for (let i = 0; i < n; i++) { const a = mix(u0, u1, i / n), b = mix(u0, u1, (i + 1) / n), A = H(a, v0), B = H(b, v0), C = H(a, v1), sw = W / n; g.save(); g.transform((B[0] - A[0]) / sw, (B[1] - A[1]) / sw, (C[0] - A[0]) / Z, (C[1] - A[1]) / Z, A[0], A[1]); g.drawImage(im, i * sw, 0, sw, Z, 0, 0, sw + 1.2, Z); g.restore(); } }
   const toScreen = (q, p) => q.map((v, i) => i % 2 ? p.y + v * p.S * R : p.x + v * p.S);
   /* what is on TV: landscapes that drift slowly and change; brightness 0..1 for switching on */
-  const show = { i: 0, k: 0, x: 0, y: 0 }; const aim = { x: 0, y: 0 };
+  const show = { i: 0, k: 0 };
   function tele(r, a, T) { // r: x y w h on the screen; by the time the TV comes apart it shows exactly the picture that is in the film
-    const free = 1 - ss(.5, 1.15, T);
-    const put = (k, al, t) => { const im = one('tv-' + k); if (!im) return false; const z = 1 + (.07 + .035 * Math.sin(t * .16)) * free, sw = im.width / z, sh = sw * R, ox = (im.width - sw) * (.5 + .5 * clamp(show.x + Math.sin(t * .11) * .5, -1, 1) * free), oy = (im.height - sh) * (.5 + .5 * clamp(show.y, -1, 1) * free); g.globalAlpha = al * a; g.drawImage(im, ox, oy, sw, sh, r[0], r[1], r[2], r[3]); g.globalAlpha = 1; return true; };
+    const put = (k, al) => { const im = one('tv-' + k); if (!im) return false; g.globalAlpha = al * a; g.drawImage(im, r[0], r[1], r[2], r[3]); g.globalAlpha = 1; return true; };
     const nx = (show.i + 1) % PICS.length; const back = show.i || show.k > 0 ? ss(.08, .5, T) : 0; put(PICS[show.i], 1, clock); if (show.k > 0) put(PICS[nx], ss(0, 1, show.k), clock); if (back > 0) { put(PICS[0], back, clock); if (back === 1) show.i = show.k = show.t = 0; }
     if (on < 1) { g.globalAlpha = (1 - on) * a; g.fillStyle = '#050506'; g.fillRect(r[0], r[1], r[2], r[3]); g.globalAlpha = 1; }
   }
@@ -89,7 +88,7 @@ export function createFilm(canvas, { reduced = false, logo }) {
     const k = ss(.10, .97, T), size = S0 * (S1 / S0) ** k, c0 = [(q[0] + q[2]) / 2, (q[1] + q[5]) / 2], s0 = [p0.x + c0[0] * S0, p0.y + c0[1] * S0 * R], f = k, cx = mix(s0[0], w / 2, f), cy = mix(s0[1], h / 2, f), p = { S: size, x: cx - c0[0] * size, y: cy - c0[1] * size * R };
     const full = ss(.66, .98, q[2] - q[0]); if (full > 0) { const S2 = mix(size, Math.max(size, w, h / R), full); p.x += (size - S2) * .5; p.y += (size - S2) * R * .5; p.S = S2; p.x += (clamp(p.x, w - S2, 0) - p.x) * full; p.y += (clamp(p.y, h - S2 * R, 0) - p.y) * full; } // once the picture on the TV fills the frame, it fills the window
     p.y += Math.max(0, h - p.y - p.S * R) * ss(.08, .4, T); // the feet leave through the bottom of the window
-    paint(im, p); feather(p, true); const s = toScreen(q, p), r = [s[0] - .5, s[1] - .5, s[2] - s[0] + 1, s[5] - s[1] + 1]; tele(r, 1, T); sign2(r, on); bezel(homography(s), 1);
+    paint(im, p); feather(p, true); const s = toScreen(q, p), r = [s[0] - .5, s[1] - .5, s[2] - s[0] + 1, s[5] - s[1] + 1]; tele(r, 1, T); sign2(r, on); bezel(homography(s), 1); last = { r };
   }
   function sign2(r, a) { shade(r, .8 * a); const lw = Math.min(r[2] * .34, w * .78), lh = lw * .31; g.globalAlpha = a; if (white) g.drawImage(white, r[0] + (r[2] - lw) / 2, r[1] + r[3] * .72 - lh / 2, lw, lh); g.globalAlpha = 1; }
   function opened(T, a) {
@@ -112,21 +111,24 @@ export function createFilm(canvas, { reduced = false, logo }) {
   }
   function plainShot(s, u, a, r) { const S = pick(s, u); if (!S) return; const p = place(s, u, rooms[r]); paint(S[0], p, a); feather(p); if (s === 'brand' && SHOTS.brand.q[S[1]]) bezel(homography(toScreen(SHOTS.brand.q[S[1]], p)), a); if (s === 'pack' && ink && SHOTS.pack.q[S[1]]) { const q = SHOTS.pack.q[S[1]]; g.save(); g.globalAlpha = a * .9; g.globalCompositeOperation = 'multiply'; stick(ink, homography(toScreen(q, p)), .225, .27, .775, .27 + .55 * .31 * 134 / 82); g.restore(); } }
 
-  const resize = () => { dpr = Math.min(devicePixelRatio || 1, 2); w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); tall = w < h && w <= 1100; side = !tall && h <= 520; dirty = true; }; // same rules as in style.css
+  // as sharp as the screen allows while the picture stands still; while it moves no finer than the pictures themselves, which is far less work
+  let calm = 0, sharp = null; const grain = s => { if (sharp === s) return; sharp = s; const full = Math.min(devicePixelRatio || 1, 2); dpr = s ? full : Math.min(full, Math.max(1, Math.sqrt(1.9e6 / (w * h)))); const W = Math.round(w * dpr), H = Math.round(h * dpr); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; } };
+  const resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; sharp = null; grain(true); tall = w < h && w <= 1100; side = !tall && h <= 520; dirty = true; }; // same rules as in style.css
   resize(); addEventListener('resize', resize);
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { aim.x = e.clientX / w * 2 - 1; aim.y = e.clientY / h * 2 - 1; } }, { passive: true });
 
-  let size = SIZES[0], seg = 0, planned = '', late = 0; const TOTAL = Object.values(SHOTS).reduce((a, s) => a + s.n, 0);
+  let last = null, size = SIZES[0], seg = 0, planned = '', late = 0; const TOTAL = Object.values(SHOTS).reduce((a, s) => a + s.n, 0);
   const api = {
     fit(r) { rooms = r; dirty = true; }, setBrand(v) { brand = (v || '').trim(); sign(); }, powerOn() { ready = 1; dirty = true; }, get files() { return [...files.values()].filter(Boolean).length; },
     frame(T, dt) {
       if (T > 4 && T < 5) { const n = SIZES.length - 1, q = clamp((T - 4.04) / .84) * n, i = Math.floor(q); size = mix(SIZES[i], SIZES[Math.min(i + 1, n)], ss(.35, .95, q - i)); } else size = T <= 4 ? SIZES[0] : SIZES.at(-1); seg = clamp((T - 2.13) / .125, 0, 6); const info = { sz: size, seg };
       const p = clamp(T - 8) * 6, r = clamp(T - 6) * 4, at = T < 1.2 ? 'dive' : T < 3.6 ? 'open' : T < 7.5 ? ['tab', 'wat', 'aud', 'hom'][clamp(Math.floor(r), 0, 3)] : ['brand', 'brand', 'pack', 'line', 'line', 'load'][clamp(Math.floor(p), 0, 5)]; late += dt; if (at !== planned || (pack && late > .8 && files.size < TOTAL)) { late = 0; planned = at; plan(at); } // in the preview link the pictures arrive in a few big files
       if (!rooms) return info;
-      if (T < 1.6) { if (ready && on < 1) on = Math.min(1, on + dt / 1.1); if (!reduced) { clock += dt; const k = 1 - Math.exp(-dt * 2.5); show.x += (aim.x * .6 - show.x) * k; show.y += (aim.y * .6 - show.y) * k; const calm = T < .06; if (calm || show.k > 0) { show.t = (show.t || 0) + (calm ? dt : 0); if (show.k > 0 || (show.t > 5 && single['tv-' + PICS[(show.i + 1) % PICS.length]]?.im)) { show.k += dt / 1.4; if (show.k >= 1) { show.k = 0; show.t = 0; show.i = (show.i + 1) % PICS.length; } } } } dirty = true; if (T < .5) for (const k of PICS) one('tv-' + k); }
+      let screen = false; // only what is on the first TV changes
+      if (T < 1.6) { if (ready && on < 1) { on = Math.min(1, on + dt / 1.1); screen = true; } if (!reduced) { const idle = T < .004; if (idle || show.k > 0) { show.t = (show.t || 0) + (idle ? dt : 0); if (show.k > 0 || (show.t > 5 && single['tv-' + PICS[(show.i + 1) % PICS.length]]?.im)) { screen = true; show.k += dt / 1.2; if (show.k >= 1) { show.k = 0; show.t = 0; show.i = (show.i + 1) % PICS.length; } } } } if (T < .5) for (const k of PICS) one('tv-' + k); }
       if (T > 1.6) { one('room'); one('cut'); }
-      const key = T.toFixed(5); if (key === was && !dirty) return info; was = key; dirty = false;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high';
+      const key = T.toFixed(5), moved = key !== was; calm = moved ? 0 : calm + dt; if (moved && was !== '') grain(false); else if (calm > .14) grain(true);
+      if (!moved && !dirty) { if (screen && last) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = show.k > 0 ? 'low' : 'medium'; tele(last.r, 1, T); sign2(last.r, on); } return info; } was = key; dirty = false; lack = false; last = null;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = sharp ? 'high' : 'medium';
       if (T < 1.2) hero(T); else if (T < 3.62) opened(T, 1 - ss(3.2, 3.6, T));
       if (T > 3.45 && T < 5.62) room(size, ss(3.45, 3.85, T) * (1 - ss(5.15, 5.6, T)));
       if (T > 5.45 && T < 7.62) { const L = ['tab', 'wat', 'aud', 'hom'], i = clamp(Math.floor(r), 0, 3), f = r - i, a = ss(5.45, 5.85, T) * (1 - ss(7.2, 7.6, T)), d = i < 3 ? ss(.84, 1, f) : 0; const S = f * .86 + .14 * (i > 0); plainShot(L[i], S, a, 3); if (d > 0) plainShot(L[i + 1], .14 * d, d, 3); }

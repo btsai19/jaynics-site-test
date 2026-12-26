@@ -28,14 +28,14 @@
 
 <main>
 <section class="scene" id="hero"><div class="pin">
-  <div class="copy"><h1 data-t="hero.h">Electronics made for your brand</h1></div>
-  <div class="try"><p data-t="hero.p"></p>
-    <div class="ask"><label class="brand"><span data-t="hero.label">Your brand name</span><input id="brand" type="text" maxlength="18" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" data-ph="hero.ph" placeholder="Your brand"></label>
-    <div class="row"><a class="btn" href="#quote" data-t="nav.quote">Request a quote</a><a class="link" href="#catalogue" data-t="hero.browse">Browse 71 products</a></div></div></div>
-  <div class="stagebox"></div><div class="tick" id="tick" aria-hidden="true"></div><p class="full" id="full" data-t="hero.full"></p></div></section>
+  <h1 id="h1" class="on"><label class="own" id="own"><span class="vh" data-t="hero.label">Your brand name</span><span class="gh" aria-hidden="true"><b id="gh"></b><i></i></span><input id="brand" type="text" maxlength="18" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" data-ph="hero.ph" placeholder="your brand"></label></h1>
+  <div class="stagebox"></div><div class="floats" id="floats" aria-hidden="true"></div>
+  <p class="about" data-t="hero.p"></p>
+  <div class="do"><a class="btn" href="#quote" data-t="nav.quote">Request a quote</a><a class="link" href="#catalogue" data-t="hero.browse">Browse 71 products</a></div>
+  <p class="full" id="full" data-t="hero.full"></p></div></section>
 
 <section class="scene" id="parts"><div class="pin"><div class="stagebox"></div><div class="copy">
-  <div class="lede"><h2 data-t="parts.h">What goes into a TV</h2><p data-t="parts.p" class="lead"></p></div>
+  <div class="intro" id="partsI"><h2 class="ttl" data-w="parts.h">What goes into a TV</h2><p data-t="parts.p"></p></div>
   <ul class="steps" data-steps="parts" data-n="6"></ul>
 </div></div></section>
 
@@ -52,7 +52,7 @@
 </div></div></section>
 
 <section class="scene" id="process"><div class="pin"><div class="copy">
-  <h2 data-t="proc.h">How an order works</h2>
+  <div class="intro" id="procI"><h2 class="ttl" data-w="proc.h">How an order works</h2></div>
   <ol class="steps" data-steps="proc" data-n="6"></ol>
 </div><div class="stagebox"></div></div></section>
 
@@ -70,7 +70,7 @@
   <div class="cotext"><p class="big" data-t="co.p1"></p><p data-t="co.p2"></p></div>
   <dl class="clocks"><div><dt data-t="co.you">Your time</dt><dd id="tYou">--:--</dd></div><div><dt data-t="co.we">Our time in New Taipei City</dt><dd id="tWe">--:--</dd></div></dl>
 </div>
-<div class="drift" id="drift"><ul></ul></div></section>
+<div class="drift" id="drift"><p class="names" id="names" aria-hidden="true"></p><ul></ul></div></section>
 
 <section class="solid" id="catalogue"><div class="wrap">
   <div class="cathead"><h2 data-t="cat.h">Catalogue</h2><label class="search"><span class="vh" data-t="cat.search">Search</span><input id="q" type="search" data-ph="cat.search" placeholder="Search by size, name or model"></label></div>
@@ -126,7 +126,7 @@
   <div class="fcol"><h3 data-t="ft.order">Ordering</h3><a href="#process" data-t="nav.process">How it works</a><a href="#plan" data-t="plan.h">Quantity and delivery time</a><a href="#papers" data-t="pa.h">Certificates by market</a><a href="#faq" data-t="faq.h">Common questions</a><a href="#company" data-t="nav.company">Company</a></div>
   <form id="news" class="news" novalidate><h3 data-t="nw.h">Get new products by email</h3><label class="vh" for="nwIn" data-t="q.mail">Email</label><div><input id="nwIn" type="email" autocomplete="email" data-ph="nw.ph" placeholder="Your email address"><button class="btn" data-t="nw.go">Sign up</button></div><p class="status" id="nwSt" role="status"></p></form>
   <p class="foot"><span>© <span id="yr">2026</span> Jaynics Technology Ltd.</span><a href="https://www.jaynics.com/html/terms" data-t="ft.terms">Terms</a><a href="https://www.jaynics.com/html/disclaimer" data-t="ft.disc">Disclaimer</a></p>
-</div></footer>
+</div><div class="bigmark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 62" role="img" aria-label="Jaynics"><path fill="#e60012" d="M13.15 51.17Q7.38 51.17 4.29 48.56Q1.19 45.96 0.17 38.97L7.89 37.79Q8.36 41.96 9.65 43.40Q10.94 44.84 13.21 44.84Q15.52 44.84 16.72 43.22Q17.92 41.60 17.92 38.59L17.92 12.00L25.67 12.00L25.67 38.39Q25.67 44.42 22.37 47.80Q19.08 51.17 13.15 51.17ZM53.22 45.83L50.21 37.53L37.28 37.53L34.27 45.83L27.17 45.83L39.54 13.33L47.92 13.33L60.25 45.83ZM43.73 18.34L43.59 18.85Q43.35 19.68 43.01 20.74Q42.67 21.80 38.87 32.41L48.62 32.41L45.27 23.07L44.24 19.93ZM63.14 58.92Q60.06 58.92 57.75 58.52L57.75 52.50Q59.36 52.74 60.70 52.74Q62.53 52.74 63.74 52.17Q64.94 51.59 65.90 50.27Q66.86 48.94 68.05 45.78L55.00 13.50L64.06 13.50L69.24 28.78Q70.46 32.06 72.32 38.85L73.09 35.98L75.07 28.90L79.95 13.50L88.92 13.50L75.86 47.83Q73.24 54.09 70.42 56.51Q67.60 58.92 63.14 58.92ZM130.08 0.00L135.17 5.33L130.08 10.67L125.00 5.33Z"/><path fill="currentColor" d="M112.96 45.83L112.96 27.81Q112.96 19.35 107.18 19.35Q104.13 19.35 102.26 21.95Q100.39 24.54 100.39 28.61L100.39 45.83L91.99 45.83L91.99 20.89Q91.99 18.31 91.91 16.66Q91.84 15.01 91.75 13.71L99.77 13.71Q99.86 14.27 100.01 16.72Q100.16 19.17 100.16 20.09L100.28 20.09Q101.98 16.41 104.55 14.75Q107.12 13.08 110.68 13.08Q115.83 13.08 118.58 16.23Q121.33 19.38 121.33 25.44L121.33 45.83ZM153.31 46.33Q145.87 46.33 141.81 42.02Q137.75 37.72 137.75 30.01Q137.75 22.13 141.84 17.73Q145.93 13.33 153.44 13.33Q159.22 13.33 163.00 16.16Q166.79 18.98 167.76 23.95L159.19 24.36Q158.83 21.92 157.37 20.47Q155.92 19.01 153.25 19.01Q146.68 19.01 146.68 29.69Q146.68 40.69 153.37 40.69Q155.80 40.69 157.43 39.20Q159.07 37.72 159.46 34.77L168.00 35.16Q167.55 38.42 165.59 40.98Q163.64 43.54 160.46 44.94Q157.28 46.33 153.31 46.33ZM199.50 36.35Q199.50 40.98 195.58 43.61Q191.66 46.25 184.73 46.25Q177.92 46.25 174.31 44.17Q170.69 42.10 169.50 37.71L177.04 36.62Q177.68 38.89 179.25 39.83Q180.82 40.77 184.73 40.77Q188.33 40.77 189.98 39.89Q191.63 39.00 191.63 37.12Q191.63 35.59 190.30 34.69Q188.97 33.79 185.80 33.17Q178.53 31.79 176.00 30.59Q173.47 29.40 172.14 27.50Q170.81 25.60 170.81 22.83Q170.81 18.26 174.46 15.71Q178.11 13.17 184.79 13.17Q190.68 13.17 194.27 15.38Q197.85 17.59 198.74 21.77L191.14 22.53Q190.77 20.59 189.34 19.63Q187.90 18.68 184.79 18.68Q181.74 18.68 180.21 19.43Q178.69 20.18 178.69 21.95Q178.69 23.33 179.86 24.14Q181.04 24.95 183.81 25.48Q187.69 26.25 190.70 27.06Q193.70 27.87 195.52 28.99Q197.33 30.11 198.42 31.86Q199.50 33.61 199.50 36.35ZM188.69 4.53L188.69 10.17L187.98 10.17L187.98 4.53L186.17 4.53L186.17 3.83L190.50 3.83L190.50 4.53ZM197.43 10.17L197.43 6.00Q197.43 5.31 197.48 4.67Q197.24 5.46 197.06 5.91L195.33 10.17L194.70 10.17L192.95 5.91L192.68 5.15L192.52 4.67L192.54 5.16L192.56 6.00L192.56 10.17L191.75 10.17L191.75 3.92L192.94 3.92L194.72 8.25Q194.81 8.51 194.90 8.81Q194.99 9.11 195.02 9.24Q195.06 9.07 195.18 8.71Q195.30 8.34 195.34 8.25L197.09 3.92L198.25 3.92L198.25 10.17ZM125.67 13.83L134.50 13.83L134.50 46.00L125.67 46.00Z"/></svg></div></footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-heart" viewBox="0 0 20 20"><path d="M10 16.6S3 12.6 3 7.9A3.7 3.7 0 0 1 10 6a3.7 3.7 0 0 1 7 1.9c0 4.7-7 8.7-7 8.7z"/></symbol><symbol id="i-cmp" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12M4 7l3-3 3 3M10 13l3 3 3-3"/></symbol><symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol><symbol id="i-prev" viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></symbol><symbol id="i-next" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></symbol></svg>
 

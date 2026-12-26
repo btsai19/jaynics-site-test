@@ -28,14 +28,14 @@
 
 <main>
 <section class="scene" id="hero"><div class="pin">
-  <div class="copy"><h1 data-t="hero.h">Electronics made for your brand</h1></div>
-  <div class="try"><p data-t="hero.p"></p>
-    <div class="ask"><label class="brand"><span data-t="hero.label">Your brand name</span><input id="brand" type="text" maxlength="18" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" data-ph="hero.ph" placeholder="Your brand"></label>
-    <div class="row"><a class="btn" href="#quote" data-t="nav.quote">Request a quote</a><a class="link" href="#catalogue" data-t="hero.browse">Browse 71 products</a></div></div></div>
-  <div class="stagebox"></div><div class="tick" id="tick" aria-hidden="true"></div><p class="full" id="full" data-t="hero.full"></p></div></section>
+  <h1 id="h1" class="on"><label class="own" id="own"><span class="vh" data-t="hero.label">Your brand name</span><span class="gh" aria-hidden="true"><b id="gh"></b><i></i></span><input id="brand" type="text" maxlength="18" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" data-ph="hero.ph" placeholder="your brand"></label></h1>
+  <div class="stagebox"></div><div class="floats" id="floats" aria-hidden="true"></div>
+  <p class="about" data-t="hero.p"></p>
+  <div class="do"><a class="btn" href="#quote" data-t="nav.quote">Request a quote</a><a class="link" href="#catalogue" data-t="hero.browse">Browse 71 products</a></div>
+  <p class="full" id="full" data-t="hero.full"></p></div></section>
 
 <section class="scene" id="parts"><div class="pin"><div class="stagebox"></div><div class="copy">
-  <div class="lede"><h2 data-t="parts.h">What goes into a TV</h2><p data-t="parts.p" class="lead"></p></div>
+  <div class="intro" id="partsI"><h2 class="ttl" data-w="parts.h">What goes into a TV</h2><p data-t="parts.p"></p></div>
   <ul class="steps" data-steps="parts" data-n="6"></ul>
 </div></div></section>
 
@@ -52,7 +52,7 @@
 </div></div></section>
 
 <section class="scene" id="process"><div class="pin"><div class="copy">
-  <h2 data-t="proc.h">How an order works</h2>
+  <div class="intro" id="procI"><h2 class="ttl" data-w="proc.h">How an order works</h2></div>
   <ol class="steps" data-steps="proc" data-n="6"></ol>
 </div><div class="stagebox"></div></div></section>
 
@@ -70,7 +70,7 @@
   <div class="cotext"><p class="big" data-t="co.p1"></p><p data-t="co.p2"></p></div>
   <dl class="clocks"><div><dt data-t="co.you">Your time</dt><dd id="tYou">--:--</dd></div><div><dt data-t="co.we">Our time in New Taipei City</dt><dd id="tWe">--:--</dd></div></dl>
 </div>
-<div class="drift" id="drift"><ul></ul></div></section>
+<div class="drift" id="drift"><p class="names" id="names" aria-hidden="true"></p><ul></ul></div></section>
 
 <section class="solid" id="catalogue"><div class="wrap">
   <div class="cathead"><h2 data-t="cat.h">Catalogue</h2><label class="search"><span class="vh" data-t="cat.search">Search</span><input id="q" type="search" data-ph="cat.search" placeholder="Search by size, name or model"></label></div>
@@ -126,7 +126,7 @@
   <div class="fcol"><h3 data-t="ft.order">Ordering</h3><a href="#process" data-t="nav.process">How it works</a><a href="#plan" data-t="plan.h">Quantity and delivery time</a><a href="#papers" data-t="pa.h">Certificates by market</a><a href="#faq" data-t="faq.h">Common questions</a><a href="#company" data-t="nav.company">Company</a></div>
   <form id="news" class="news" novalidate><h3 data-t="nw.h">Get new products by email</h3><label class="vh" for="nwIn" data-t="q.mail">Email</label><div><input id="nwIn" type="email" autocomplete="email" data-ph="nw.ph" placeholder="Your email address"><button class="btn" data-t="nw.go">Sign up</button></div><p class="status" id="nwSt" role="status"></p></form>
   <p class="foot"><span>© <span id="yr">2026</span> Jaynics Technology Ltd.</span><a href="https://www.jaynics.com/html/terms" data-t="ft.terms">Terms</a><a href="https://www.jaynics.com/html/disclaimer" data-t="ft.disc">Disclaimer</a></p>
-</div></footer>
+</div><div class="bigmark" aria-hidden="true">{{LOGO}}</div></footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-heart" viewBox="0 0 20 20"><path d="M10 16.6S3 12.6 3 7.9A3.7 3.7 0 0 1 10 6a3.7 3.7 0 0 1 7 1.9c0 4.7-7 8.7-7 8.7z"/></symbol><symbol id="i-cmp" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12M4 7l3-3 3 3M10 13l3 3 3-3"/></symbol><symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol><symbol id="i-prev" viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></symbol><symbol id="i-next" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></symbol></svg>
 

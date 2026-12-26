@@ -24,5 +24,6 @@ GitHub Pages updates it a minute or two after every push to `main`. The front pa
 - `src/logo.svg` is a clean redraw of the logo from jaynics.com. Replace it with the original artwork if you have it.
 - Fonts: Archivo (licence in `site/fonts/archivo-OFL.txt`) and Noto Sans TC, cut down to the Chinese characters the page uses. New Chinese text with new characters needs a new cut.
 - The opening scroll plays about 300 pictures like a film: `site/img/film/` (and `s/`, smaller ones for phones). They were rendered with Blender from 3D models, with studio light on white. `src/film.js` shows them; the TV picture in the first scene, the brand name and the carton print are drawn live on top. The Blender scripts are in `tools/film/` for reference; the models and textures they load are not in this repository.
+- The products floating around the TV on the first screen are in `site/img/fl/` (`FLOATS` in `src/app.js` sets where each one sits). The last words of the headline are a text box: what is typed there appears on the TV.
 - Landscapes on the screens, the furniture and the materials are from [Poly Haven](https://polyhaven.com) too (CC0).
 - The TV in the film is a typical slim model, not one exact product. The 3D products on the product pages follow each product's real size and photos, but small details can differ from the real thing.
