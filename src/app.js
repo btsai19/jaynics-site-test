@@ -1,4 +1,4 @@
-import { createScene, SIZES } from './scene.js';
+import { createFilm, SIZES } from './film.js';
 import { T, spec } from './i18n.js';
 import DATA from './products.json';
 import { productPage } from './product.js';
@@ -186,7 +186,7 @@ $('#nav').onclick = e => { if (e.target.closest('a')) { openMenu(false); mega(fa
 const secs = ['hero', 'parts', 'sizes', 'range', 'process'].map(i => $('#' + i)); let marks = [], vh = 1;
 // each section says with an empty box where its products may stand
 function room(p) {
-  const b = p.querySelector('.stagebox'); return [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight];
+  const b = p.querySelector('.stagebox'), l = p.parentNode.id === 'sizes' && p.querySelector('.lede'); if (l && b.offsetWidth > p.offsetWidth * .8) return [0, 0, p.offsetWidth, l.offsetTop + 2]; return [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight];
 }
 function measure() { vh = innerHeight; const r = $$('.scene .pin').map(room); scene?.fit(r); marks = secs.map(s => { const a = s.offsetTop; return [a, Math.max(a + 1, a + s.offsetHeight - $('.pin').offsetHeight)]; }); }
 function timeline(y) { for (let i = 0; i < marks.length; i++) { const [a, b] = marks[i], nx = marks[i + 1]?.[0] ?? b + vh; if (y < a) return 0; if (y <= b) return 2 * i + (y - a) / (b - a); if (y < nx) return 2 * i + 1 + (y - b) / (nx - b); } return 10; }
@@ -199,6 +199,8 @@ const RES = { HD: 'HD', FHD: 'Full HD', UHD: '4K UHD' };
 const pins = $$('.scene .pin'); pins.forEach((p, i) => p.addEventListener('focusin', e => { if (p.classList.contains('off') && e.target.matches(':focus-visible')) goTo(i, i ? .3 : 0); }));
 function paint(T, info) {
   pins.forEach((p, i) => { const o = (i ? clamp((T - 2 * i + .3) / .25) : 1) * clamp(1 - (T - 2 * i - 1.02) / .22); p.style.opacity = o.toFixed(3); p.classList.toggle('off', o < .5); }); // the text stays where it is and gives way to the next one
+  if (T < 1.5) { const c = clamp(1 - (T - .07) / .3), f = clamp((T - .86) / .12); pins[0].style.setProperty('--c', c.toFixed(3)); pins[0].style.setProperty('--f', f.toFixed(3)); pins[0].classList.toggle('gone', c < .3); }
+  $('#top').classList.toggle('over', T > .82 && T < 1.3);
   only('parts', pl, T < 2.13 ? -1 : clamp(Math.floor(info.seg), 0, 5)); only('range', rl, T < 5.7 ? -1 : clamp(Math.floor((clamp(T - 6)) * 4 + .02), 0, 3)); only('proc', ql, T < 7.9 ? -1 : clamp(Math.floor(clamp(T - 8) * 6 + .02), 0, 5));
   if (T > 7.9) for (let i = 0; i < 6; i++) ql[i].style.setProperty('--f', clamp((T - 8) * 6 - i).toFixed(3)); if (T > 1.9 && T < 3.3) for (let i = 0; i < 6; i++) pl[i].style.setProperty('--f', clamp(info.seg - i).toFixed(3));
   if (T > 3 && T < 6) { const s = SIZES.reduce((a, b) => Math.abs(b - info.sz) < Math.abs(a - info.sz) ? b : a); const i = $('#inch'); i.style.setProperty('--k', clamp((info.sz - 18.5) / 63.5).toFixed(3));
@@ -207,23 +209,16 @@ function paint(T, info) {
 const tcat = c => t('cat.' + c);
 
 let scene = null; const canvas = $('#stage');
-try { if (location.search.includes('no3d')) throw 0; scene = createScene(canvas, { reduced }); } catch (e) { document.documentElement.classList.add('no3d'); for (const [s, id] of [['hero', '82-m'], ['range', '133-m'], ['process', '104-0']]) $(`#${s} .pin`).append(el('span', { className: 'lit still' }, el('img', { src: src(...id.split('-')), alt: '' }))); }
+try { if (location.search.includes('no3d')) throw 0; scene = createFilm(canvas, { reduced, logo: document.querySelector('.logo svg').outerHTML }); } catch (e) { document.documentElement.classList.add('no3d'); for (const [s, id] of [['hero', 'dive-000'], ['sizes', 'room'], ['range', 'aud-010'], ['process', 'load-021']]) $(`#${s} .pin`).append(el('span', { className: 'still' }, el('img', { src: window.__IMG?.['film/' + id] || `img/film/${id}.webp`, alt: '' }))); }
 
-const setBrand = v => { scene?.setBrand(v); form.elements.company.value = v; }; $('#brand').oninput = e => { const v = e.target.value.trim(); setBrand(v); page.brand(v); }; $('#brand').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+const setBrand = v => { scene?.setBrand(v); $('#full').classList.toggle('own', !!v); form.elements.company.value = v; }; $('#brand').oninput = e => { const v = e.target.value.trim(); setBrand(v); page.brand(v); }; $('#brand').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
 let cur = null, prev = 0, rest = 0;
-/* Too slow while scrolling? Try a lighter picture, and keep it only if it really helps: a screen or battery saver that is limited to 30 frames a second would gain nothing and just look worse. */
-const pace = { n: 0, sum: 0, before: 0, settled: false };
-function watchPace(raw, moving) {
-  if (pace.settled || !moving || raw > .25) return; if (++pace.n > 6) pace.sum += raw; if (pace.n < 46) return;
-  const avg = pace.sum / 40; pace.n = pace.sum = 0;
-  if (pace.before && avg > pace.before * .88) { scene.level--; pace.settled = true; } else if (avg > .024 && scene.level < 2) { pace.before = avg; scene.level++; } else pace.settled = scene.level > 0;
-}
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - prev) / 1000; prev = now; if (page?.isOpen) return; const dt = Math.min(raw, .05), goal = timeline(scrollY);
   if (goal >= 9.98 && cur > 9.95) { cur = goal; return; } // canvas is covered: stop drawing
   cur = cur === null || reduced || Math.abs(goal - cur) > 1.6 ? goal : cur + (goal - cur) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - cur) < 1e-4) cur = goal;
-  rest = Math.abs(goal - cur) > 2e-4 ? 0 : rest + raw; scene.motion(rest < .15); watchPace(raw, rest === 0);
+  rest = Math.abs(goal - cur) > 2e-4 ? 0 : rest + raw; 
   paint(cur, scene.frame(cur, dt)); canvas.style.opacity = 1 - clamp((cur - 9) / .24);
 
 }
